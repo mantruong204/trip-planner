@@ -63,3 +63,6 @@ Shared app bar with Google account menu, horizontal responsive tabs, one visible
 
 ## RC3 component design system
 Shared design tokens, semantic action variants, consistent controls, forms and surfaces. Legacy CSS retained for feature-specific layout. Public browser regression added; authenticated visual UAT remains deferred. No rules changes.
+
+## RC4 UX refinement
+Group workspace secondary tabs preserve existing authenticated listeners and actions; resource categories switch independently with a shared organizer form. Sticky account/navigation, refined responsive layout, destructive actions styled explicitly. Playwright covers 320, 390, 768 and 1280 px; screenshot captured as test output, not manually reviewed. No security rules changes. Authenticated production UAT and visual sign-off outstanding; server finalization invariant remains separate.
