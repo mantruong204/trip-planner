@@ -4,7 +4,8 @@ service cloud.firestore {
   function signed() { return request.auth != null && request.auth.token.firebase.sign_in_provider == 'google.com'; }
   function owner(t) { return signed() && get(/databases/$(database)/documents/trips/$(t)).data.ownerId == request.auth.uid; }
   function member(t) { return owner(t) || (signed() && exists(/databases/$(database)/documents/trips/$(t)/members/$(request.auth.uid)) && get(/databases/$(database)/documents/trips/$(t)/members/$(request.auth.uid)).data.role == 'MEMBER'); }
-  function active(t,s,rev) { let item = get(/databases/$(database)/documents/trips/$(t)/sections/$(s)).data; return item.status == 'OPEN' && rev == item.revision; }
+  function tripOpen(t) { return !t.matches('online-.*') || get(/databases/$(database)/documents/onlineTrips/$(t)).data.state == 'ACTIVE'; }
+  function active(t,s,rev) { let item = get(/databases/$(database)/documents/trips/$(t)/sections/$(s)).data; return tripOpen(t) && item.status == 'OPEN' && rev == item.revision; }
   function fields(keys) { return request.resource.data.keys().hasAll(keys) && request.resource.data.keys().hasOnly(keys); }
   function str(v,n) { return v is string && v.size() > 0 && v.size() <= n; }
   function profileValid() {
@@ -29,7 +30,8 @@ service cloud.firestore {
       && request.resource.data.position is int && request.resource.data.position >= 0 && request.resource.data.position <= 1000000;
     }
     allow create: if editable() && validActivity();
-    allow update, delete: if editable() && !exists(/databases/$(database)/documents/trips/$(t)/sections/$(id)) && (request.method == 'delete' || validActivity());
+    allow update: if editable() && validActivity() && (!existsAfter(/databases/$(database)/documents/trips/$(t)/sections/$(id)) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['position']));
+    allow delete: if editable() && !existsAfter(/databases/$(database)/documents/trips/$(t)/sections/$(id));
    }
    allow get, list: if true;
    allow create: if creator() && t.matches('online-[a-z0-9-]{1,80}') && fields(['ownerId','title','date','summary','state','createdAt'])
@@ -103,8 +105,8 @@ service cloud.firestore {
    match /sections/{s} {
     allow get: if true;
     allow list: if member(t);
-    allow create: if owner(t) && fields(['title','value','revision','status']) && str(request.resource.data.title,150) && str(request.resource.data.value,1000) && request.resource.data.revision == 1 && request.resource.data.status == 'OPEN';
-    allow update: if owner(t) && (
+    allow create: if owner(t) && tripOpen(t) && (!t.matches('online-.*') || (get(/databases/$(database)/documents/onlineTrips/$(t)/activities/$(s)).data.reviewable == true && request.resource.data.title == get(/databases/$(database)/documents/onlineTrips/$(t)/activities/$(s)).data.title && request.resource.data.value == get(/databases/$(database)/documents/onlineTrips/$(t)/activities/$(s)).data.time + ' — ' + get(/databases/$(database)/documents/onlineTrips/$(t)/activities/$(s)).data.detail)) && fields(['title','value','revision','status']) && str(request.resource.data.title,150) && str(request.resource.data.value,1000) && request.resource.data.revision == 1 && request.resource.data.status == 'OPEN';
+    allow update: if owner(t) && tripOpen(t) && (
       (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','statusEventId']) && request.resource.data.status in ['OPEN','LOCKED']
        && request.resource.data.status != resource.data.status
        && str(request.resource.data.statusEventId,150)
@@ -172,7 +174,7 @@ service cloud.firestore {
     match /proposals/{id} {
      allow read: if member(t);
      allow create: if member(t) && fields(['authorId','baseRevision','proposedValue','reason','status','createdAt']) && request.resource.data.authorId == request.auth.uid && active(t,s,request.resource.data.baseRevision) && str(request.resource.data.proposedValue,500) && request.resource.data.reason is string && request.resource.data.reason.size() <= 2000 && request.resource.data.status == 'PENDING' && request.resource.data.createdAt == request.time;
-     allow update: if resource.data.status == 'PENDING' && (
+     allow update: if tripOpen(t) && resource.data.status == 'PENDING' && (
       (member(t) && resource.data.authorId == request.auth.uid && active(t,s,resource.data.baseRevision) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','withdrawnAt']) && request.resource.data.status == 'WITHDRAWN' && request.resource.data.withdrawnAt == request.time)
       || (member(t) && resource.data.authorId == request.auth.uid && active(t,s,resource.data.baseRevision)
        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['proposedValue','reason','version','editId'])
