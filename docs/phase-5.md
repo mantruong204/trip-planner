@@ -11,3 +11,16 @@ Group feed aggregates existing immutable departure records and proposal creation
 
 ## Phase 5.5
 Integrated consensus bar, voter list, active proposals first, collapsed new-proposal form, collapsible account dashboard sections, localized decision controls and mobile sizing. No rules change. Existing data retained. Production authenticated UI still needs manual multi-account verification.
+
+## Phase 5.6 — release candidate verification
+Automated regression tests exercise the actual tally function used by the UI (old revision/version, inactive members, withdrawal, legacy neutral, one ballot per user), and a Firestore emulator multi-account flow (atomic new proposal plus ballot plus audit, unauthorized writes, privacy, lock, withdrawal). This is not a live Google sign-in test. No production rules change.
+
+### Production acceptance checklist (manual, two consenting Google accounts)
+1. Guest opens public site; itinerary, GPX and checklist work; no private feedback.
+2. Second account signs in, requests membership; organizer approves; both see directory and Google profile.
+3. Member agrees, creates proposal, switches to another option; organizer sees audit, member does not.
+4. Member edits reason only, then content; verify preserved then invalidated support. Re-vote, accept, check public itinerary and reset revision.
+5. Lock activity; verify vote and edit disabled. Reopen. Member leaves; verify event and excluded votes; reapply if needed.
+6. Check mobile layout and reload. Use a test activity or obtain group consent before changing the actual trip; restore plan by approved proposal if needed. Do not delete production data.
+
+Known limitations: old activity events without timestamps cannot be recovered; activity feed does not record every organizer action. Current membership reactivation may restore previously valid votes. Google authentication and real-device layout remain unverified until manual acceptance. This is a release candidate, not v1.0 certification.

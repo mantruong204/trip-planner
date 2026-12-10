@@ -1,0 +1,9 @@
+import {test,expect} from '@playwright/test';
+import {tallyBallots,type BallotRecord} from '../../src/ballot-tally';
+const active=new Set(['owner','a','b','c']);
+const options=new Map([['agree',{version:0}],['p1',{version:2}],['p2',{version:1}]]);
+const ballots:BallotRecord[]=[{uid:'owner',revision:3,optionId:'agree'},{uid:'a',revision:3,optionId:'p1',proposalVersion:2},{uid:'b',revision:3,optionId:'p1',proposalVersion:1},{uid:'c',revision:2,optionId:'agree'},{uid:'left',revision:3,optionId:'agree'}];
+test('consensus excludes old revisions, old proposal versions and former members',()=>{const t=tallyBallots(active,options,3,ballots,'a');expect(t.agreed).toBe(1);expect(t.voted).toBe(2);expect(t.total).toBe(4);expect(t.own).toBe('p1');expect(t.unvoted).toEqual(['b','c']);expect(t.groups.get('p1')).toEqual(['a']);});
+test('reason-only edit preserves ballots, content edit invalidates them',()=>{expect(tallyBallots(active,options,3,ballots,'a').own).toBe('p1');const changed=new Map(options);changed.set('p1',{version:3});expect(tallyBallots(active,changed,3,ballots,'a').own).toBe('');});
+test('withdrawal, new revision, and old neutral vote do not count',()=>{const withdrawn=new Map(options);withdrawn.delete('p1');expect(tallyBallots(active,withdrawn,3,ballots,'a').voted).toBe(1);expect(tallyBallots(active,options,4,ballots,'a').voted).toBe(0);expect(tallyBallots(active,options,3,[{uid:'a',revision:3,optionId:'neutral'}],'a').voted).toBe(0);});
+test('one member one choice even for duplicate input, empty group safe',()=>{const t=tallyBallots(active,options,3,[...ballots,{uid:'a',revision:3,optionId:'p2',proposalVersion:1}],'a');expect(t.own).toBe('p2');expect(t.groups.get('p1')).toEqual([]);expect(t.voted).toBe(2);expect(tallyBallots(new Set(),options,3,ballots,'a').total).toBe(0);});

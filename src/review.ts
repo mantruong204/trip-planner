@@ -4,6 +4,7 @@ import {doc,collection,onSnapshot,setDoc,addDoc,updateDoc,deleteDoc,serverTimest
 import type {Unsubscribe,DocumentData} from 'firebase/firestore';
 import type {Trip} from './types';
 import {readPlan,encodePlan,formatPlan} from './plan-value';
+import {tallyBallots} from './ballot-tally';
 function el(tag:string,text=''){const e=document.createElement(tag);e.textContent=text;return e;}
 function person(name:string,photo:string){const row=el('span');row.className='person';const avatar=el('span',name.trim().charAt(0).toUpperCase()||'?');avatar.className='person-avatar';if(/^https:\/\/[a-zA-Z0-9.-]*googleusercontent\.com\//.test(photo)){const img=document.createElement('img');img.src=photo;img.alt='';img.referrerPolicy='no-referrer';img.loading='lazy';img.onerror=()=>img.remove();avatar.append(img);}row.append(avatar,el('span',name));return row;}
 export function mountReview(root:HTMLElement,trip:Trip,slots:Map<string,HTMLElement>){
@@ -146,14 +147,12 @@ export function mountReview(root:HTMLElement,trip:Trip,slots:Map<string,HTMLElem
       validOptions.clear();validOptions.set('agree',{version:0,label:'Phương án hiện tại'});
       for(const p of proposalDocs){const d=p.data();if(d.status==='PENDING'&&d.baseRevision===s.revision)validOptions.set(p.id,{version:d.version??1,label:formatPlan(item,d.proposedValue,d.baseRevision+1)});}
       if(!directoryReady||!ballotsReady||!proposalsReady){votes.textContent='Đang tải kết quả…';return;}
-      const groups=new Map<string,string[]>();for(const id of validOptions.keys())groups.set(id,[]);
-      let own='';for(const v of voteDocs){const d=v.data(),option=validOptions.get(d.optionId);if(activeMembers.has(v.id)&&d.revision===s.revision&&option&&(d.proposalVersion??0)===option.version){groups.get(d.optionId)!.push(v.id);if(v.id===user!.uid)own=d.optionId;}}
-      const agreed=groups.get('agree')!.length;const voted=[...groups.values()].reduce((sum,g)=>sum+g.length,0);const total=activeMembers.size;
+      const {groups,own,agreed,voted,total,unvoted:waiting}=tallyBallots(activeMembers,validOptions,s.revision,voteDocs.map(v=>{const d=v.data();return {uid:v.id,revision:d.revision,optionId:d.optionId,proposalVersion:d.proposalVersion};}),user!.uid);
       votes.textContent=agreed+'/'+total+' đồng ý · '+(voted-agreed)+' chọn đề xuất · '+(total-voted)+' chưa biểu quyết';agreePart.style.width=(100*agreed/Math.max(1,total))+'%';alternativePart.style.width=(100*(voted-agreed)/Math.max(1,total))+'%';waitingPart.style.width=(100*(total-voted)/Math.max(1,total))+'%';
       const agree=voteButtons.get('agree');if(agree){agree.textContent=(own==='agree'?'✓ Đã đồng ý':'Đồng ý')+' · '+agreed;agree.setAttribute('aria-pressed',String(own==='agree'));}
       for(const [id,btn] of proposalControls){btn.textContent=(own===id?'✓ Đã chọn':'Ủng hộ')+' · '+(groups.get(id)?.length??0);btn.setAttribute('aria-pressed',String(own===id));}
       voterBody.replaceChildren();for(const [id,g] of groups){const label=validOptions.get(id)!.label;voterBody.append(el('h4',label+' · '+g.length+'/'+total));const people=el('div');people.className='voter-list';for(const uid of g)people.append(profileFor(uid));voterBody.append(people);}
-      const selected=new Set([...groups.values()].flat());voterBody.append(el('h4','Chưa biểu quyết · '+(total-voted)));const unvoted=el('div');unvoted.className='voter-list';for(const uid of activeMembers)if(!selected.has(uid))unvoted.append(profileFor(uid));voterBody.append(unvoted);
+      voterBody.append(el('h4','Chưa biểu quyết · '+(total-voted)));const unvoted=el('div');unvoted.className='voter-list';for(const uid of waiting)unvoted.append(profileFor(uid));voterBody.append(unvoted);
       const label='Góp ý · '+(validOptions.size-1);const btn=area.querySelector<HTMLButtonElement>('.feedback-action');if(btn)btn.textContent=label;toggle.textContent='Các đề xuất · '+(validOptions.size-1);
      };voteRefresh.add(refreshVotes);rowOff.push(onSnapshot(collection(ref,'votes'),q=>{voteDocs=q.docs;ballotsReady=true;refreshVotes();},report));
      if(organizer){rowOff.push(onSnapshot(query(collection(ref,'voteEvents'),orderBy('createdAt','desc'),limit(100)),q=>{
