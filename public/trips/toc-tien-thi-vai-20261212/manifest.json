@@ -17,59 +17,67 @@
   "itinerary": [
     {
       "time": "06:00",
-      "title": "Xuất phát từ ĐHSPKT",
+      "title": "Xuất phát",
       "detail": "Đi xe máy; giờ dự kiến",
       "reviewable": true,
-      "id": "departure"
+      "id": "departure",
+      "location": "ĐH Sư phạm Kỹ thuật TP.HCM"
     },
     {
       "time": "07:30–08:00",
-      "title": "Ăn sáng tại Phú Mỹ",
+      "title": "Ăn sáng",
       "detail": "Hủ tiếu; quán chưa chốt",
       "reviewable": true,
-      "id": "breakfast"
+      "id": "breakfast",
+      "location": "Phú Mỹ · quán chưa chốt"
     },
     {
       "time": "08:00–08:45",
       "title": "Gửi xe và chuẩn bị",
       "detail": "Điểm gửi xe và phương tiện nối hai chân núi chưa xác minh",
       "reviewable": true,
-      "id": "parking"
+      "id": "parking",
+      "location": "Chưa xác định điểm gửi xe"
     },
     {
       "time": "08:45",
-      "title": "Bắt đầu leo Tóc Tiên",
+      "title": "Bắt đầu trekking",
       "detail": "Kiểm tra thời tiết, GPS offline",
       "reviewable": true,
-      "id": "trek-start"
+      "id": "trek-start",
+      "location": "Điểm đầu GPX Tóc Tiên"
     },
     {
       "time": "10:45",
       "title": "Đỉnh Tóc Tiên",
       "detail": "Mốc ước tính",
       "reviewable": false,
-      "id": "toc-tien"
+      "id": "toc-tien",
+      "location": "Đỉnh Tóc Tiên"
     },
     {
       "time": "12:00",
       "title": "Nghỉ ăn trưa",
       "detail": "Chọn vị trí an toàn",
       "reviewable": true,
-      "id": "lunch"
+      "id": "lunch",
+      "location": "Chưa xác định · vị trí an toàn trên trail"
     },
     {
       "time": "14:30",
       "title": "Đỉnh Thị Vải",
       "detail": "Mốc ước tính",
       "reviewable": false,
-      "id": "thi-vai"
+      "id": "thi-vai",
+      "location": "Đỉnh Thị Vải"
     },
     {
       "time": "16:00",
       "title": "Xuống núi theo đường chùa",
       "detail": "Mốc ước tính; ưu tiên an toàn",
       "reviewable": false,
-      "id": "finish"
+      "id": "finish",
+      "location": "Đường chùa Thị Vải"
     }
   ],
   "places": [
