@@ -12,3 +12,4 @@ test('personal checklist persists',async({page})=>{
  await page.route('https://**/*',r=>r.abort());await page.goto('/');
  const c=page.locator('#gear input[type=checkbox]').first();await c.check();await page.reload();await expect(c).toBeChecked();
 });
+test('review entry points are inline, not duplicate itinerary cards',async({page})=>{await page.route('https://**/*',r=>r.abort());await page.goto('/');await expect(page.locator('#itinerary [data-review-section]')).toHaveCount(5);await expect(page.locator('#review [data-review-section]')).toHaveCount(0);await expect(page.locator('#itinerary [data-review-section="departure"] a')).toHaveAttribute('href','#review');await expect(page.locator('#itinerary')).toContainText('ĐH Sư phạm Kỹ thuật TP.HCM');});

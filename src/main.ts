@@ -2,6 +2,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import './style.css';
 import {mountReview} from './review';
+import {readPlan} from './plan-value';
 import {db} from './firebase';
 import {doc,onSnapshot} from 'firebase/firestore';
 import {saveTrack,readTracks,removeTrack} from './track-store';
@@ -49,14 +50,19 @@ async function main(){
  }
 
 
- const schedule=section('itinerary','Lịch trình');const finalStatus=el('p','Đang tải trạng thái review…','notice');schedule.append(finalStatus);const sectionStatuses=new Map<string,string>();const reviewCount=t.itinerary.filter(x=>x.reviewable).length;function updateFinal(){if(!reviewCount){finalStatus.textContent='Lịch trình tham khảo';return;}if(sectionStatuses.size!==reviewCount){finalStatus.textContent='Chưa xác minh đầy đủ trạng thái review';return;}const locked=[...sectionStatuses.values()].filter(x=>x==='LOCKED').length;finalStatus.textContent=locked===reviewCount?'Tất cả mục review đã khóa · kiểm tra phương án cập nhật trước chuyến đi':locked+'/'+reviewCount+' mục review đã khóa · kế hoạch còn có thể thay đổi';}for(const item of t.itinerary){const row=el('article','','timeline');row.append(el('strong',item.time),el('h3',item.title),el('p',item.detail));if(item.reviewable){const current=el('p','','notice');current.hidden=true;row.append(current,el('small','Có thể review tại mục Review','review'));onSnapshot(doc(db,'trips',t.id,'sections',item.id),snap=>{const d=snap.data();sectionStatuses.set(item.id,d?.status||'MISSING');updateFinal();current.hidden=!d||d.revision<=1;current.textContent=current.hidden?'':'Phương án cập nhật (ưu tiên hơn lịch gốc): '+String(d?.value);},()=>{sectionStatuses.delete(item.id);updateFinal();current.hidden=false;current.textContent='Chưa tải được cập nhật review; lịch gốc chỉ để tham khảo.';});}schedule.append(row);}
+ const schedule=section('itinerary','Lịch trình');const reviewSlots=new Map<string,HTMLElement>();const finalStatus=el('p','Đang tải trạng thái review…','notice');schedule.append(finalStatus);const sectionStatuses=new Map<string,string>();const reviewCount=t.itinerary.filter(x=>x.reviewable).length;function updateFinal(){if(!reviewCount){finalStatus.textContent='Lịch trình tham khảo';return;}if(sectionStatuses.size!==reviewCount){finalStatus.textContent='Chưa xác minh đầy đủ trạng thái review';return;}const locked=[...sectionStatuses.values()].filter(x=>x==='LOCKED').length;finalStatus.textContent=locked===reviewCount?'Tất cả mục review đã khóa · kiểm tra phương án cập nhật trước chuyến đi':locked+'/'+reviewCount+' mục review đã khóa · kế hoạch còn có thể thay đổi';}for(const item of t.itinerary){
+ const row=el('article','','timeline');const time=el('strong',item.time),title=el('h3',item.title),place=el('p',item.location||'','itinerary-place'),detail=el('p',item.detail);place.hidden=!item.location;row.append(time,title,place,detail);
+ if(item.reviewable){const current=el('small','','review');current.hidden=true;const slot=el('div','','inline-review-slot');slot.dataset.reviewSection=item.id;reviewSlots.set(item.id,slot);row.append(current,slot);onSnapshot(doc(db,'trips',t.id,'sections',item.id),snap=>{const d=snap.data();sectionStatuses.set(item.id,d?.status||'MISSING');updateFinal();const plan=readPlan(item,d?.value,d?.revision||1);time.textContent=plan.time;place.textContent=plan.place;place.hidden=!plan.place;detail.textContent=plan.detail;current.hidden=!d||d.revision<=1;current.textContent=current.hidden?'':'Đã cập nhật · revision '+d?.revision;},()=>{sectionStatuses.delete(item.id);updateFinal();current.hidden=false;current.textContent='Chưa tải được cập nhật review; lịch gốc chỉ để tham khảo.';});}
+ else row.append(el('small','Mốc ước tính · ưu tiên an toàn','review'));
+ schedule.append(row);
+ }
  const food=section('places','Địa điểm');for(const p of t.places){const row=el('article');row.append(el('h3',p.name),el('p',p.note),link('Mở Google Maps','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.query)));food.append(row);}
  const weather=section('weather','Thời tiết');weather.append(el('p',t.weather.note,'notice'),el('h3',t.weather.range),el('p',t.weather.rain),el('small','Nguồn tham khảo ngày '+t.weather.updated));
  const gear=section('gear','Checklist cá nhân');const key='trip-planner:'+t.id+':checklist';let saved:number[]=[];try{const x=JSON.parse(localStorage.getItem(key)||'[]');if(Array.isArray(x))saved=[...new Set(x.filter(i=>Number.isInteger(i)&&i>=0&&i<t.checklist.length))];}catch{}
  const progress=el('p');gear.append(progress);function update(){progress.textContent=saved.length+'/'+t.checklist.length+' đã chuẩn bị';try{localStorage.setItem(key,JSON.stringify(saved));}catch{progress.textContent+=' · không lưu được trên thiết bị';}}
  t.checklist.forEach((item,i)=>{const label=el('label','','check');const cb=document.createElement('input');cb.type='checkbox';cb.checked=saved.includes(i);cb.onchange=()=>{saved=cb.checked?[...new Set([...saved,i])]:saved.filter(x=>x!==i);update();};label.append(cb,document.createTextNode(item));gear.append(label);});update();
  const resources=section('resources','Tài liệu');for(const r of t.resources){const row=el('p');row.append(link(r.title,r.url));resources.append(row);}resources.append(el('p','Các link nguồn từ kế hoạch trước, chưa kiểm tra lại nội dung. GPX cần tải và thử offline trước chuyến đi.','notice'));
- const review=section('review','Review');mountReview(review,t);
+ const review=section('review','Tài khoản & quản lý');mountReview(review,t,reviewSlots);
  const safety=section('safety','An toàn');safety.append(el('p','Không đi khi có dông. Dừng kiểm tra ở mỗi ngã rẽ. Không cắt ngang rừng nếu lệch track. Có phương án quay lui và không cố hoàn thành khi trời tối. Website không thay thế ứng dụng GPS offline.'));
 }
 function drawElevation(segments:TrackPoint[][]){

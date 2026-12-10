@@ -1,0 +1,5 @@
+import {test,expect} from '@playwright/test';import {encodePlan,readPlan,originalPlan} from '../../src/plan-value';
+const item={id:'breakfast',title:'Ăn sáng',time:'07:30–08:00',location:'Phú Mỹ',detail:'Hủ tiếu',reviewable:true};
+test('time-only change preserves place and detail',()=>{const p={...originalPlan(item),time:'07:00–07:30'};expect(readPlan(item,encodePlan(p),2)).toEqual(p);});
+test('place-only change preserves time',()=>{const p={...originalPlan(item),place:'Quán A'};expect(readPlan(item,encodePlan(p),2)).toEqual(p);});
+test('both changes and legacy accepted values',()=>{const p={time:'06:45',place:'Quán B',detail:'Hủ tiếu'};expect(readPlan(item,encodePlan(p),3)).toEqual(p);expect(readPlan(item,'05:30',2).time).toBe('05:30');expect(()=>encodePlan({...p,time:'25:00'})).toThrow();expect(()=>encodePlan({...p,time:'09:00–08:00'})).toThrow();});
