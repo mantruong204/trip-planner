@@ -59,3 +59,23 @@ test('proposal editing preserves support for reason-only changes, invalidates ol
  await assertFails(edit(m,'member','06:45','',3,'locked'));
  await assertSucceeds(updateDoc(doc(o,sec),{status:'OPEN'}));
 });
+
+test('complete multi-account decision flow: atomic proposal and ballot, private audit, locked accept, withdrawal',async()=>{
+ const m=db('member'),o=db('owner'),guest=env.unauthenticatedContext().firestore(),p=sec+'/proposals/flow';
+ const prior=(await getDoc(doc(m,sec+'/votes/member'))).data();
+ const eventId='flowEvent',proposal={authorId:'member',baseRevision:2,proposedValue:'06:40',reason:'',status:'PENDING',createdAt:serverTimestamp()};
+ const vote={revision:2,optionId:'flow',proposalVersion:1,eventId,updatedAt:serverTimestamp()};
+ const event={uid:'member',revision:2,optionId:'flow',proposalVersion:1,previousOption:prior?.optionId??'',previousRevision:prior?.revision??0,previousVersion:prior?.proposalVersion??0,createdAt:serverTimestamp()};
+ await assertFails(setDoc(doc(m,sec+'/votes/member'),vote));
+ await assertFails(setDoc(doc(m,sec+'/voteEvents/'+eventId),event));
+ const batch=writeBatch(m);batch.set(doc(m,p),proposal);batch.set(doc(m,sec+'/votes/member'),vote);batch.set(doc(m,sec+'/voteEvents/'+eventId),event);await assertSucceeds(batch.commit());
+ await assertSucceeds(ballot(o,'owner',2,'flow',1));
+ await assertFails(getDocs(collection(guest,sec+'/votes')));
+ await assertFails(getDocs(collection(m,sec+'/voteEvents')));
+ await assertSucceeds(getDoc(doc(o,sec+'/voteEvents/'+eventId)));
+ await assertSucceeds(updateDoc(doc(o,sec),{status:'LOCKED'}));
+ const accept=()=>{const b=writeBatch(o);b.update(doc(o,p),{status:'ACCEPTED',resolvedAt:serverTimestamp(),resolvedBy:'owner'});b.update(doc(o,sec),{value:'06:40',revision:3,status:'OPEN',acceptedProposalId:'flow'});return b.commit();};
+ await assertFails(accept());await assertFails(ballot(m,'member',2));await assertSucceeds(updateDoc(doc(o,sec),{status:'OPEN'}));
+ await assertSucceeds(updateDoc(doc(m,p),{status:'WITHDRAWN'}));await assertFails(ballot(o,'owner',2,'flow',1));await assertFails(accept());
+ await assertSucceeds(ballot(m,'member',2));await assertSucceeds(ballot(o,'owner',2));
+});
