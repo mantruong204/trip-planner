@@ -36,3 +36,6 @@ Compare one current-revision pending proposal against the current plan, with cha
 
 ## Trip day mode and offline text (v0.5.9)
 Public compact day view, live accepted plan fields, verification labels based on server snapshots, downloadable UTF-8 text snapshot including checklist, places, dated weather and safety. Text file is usable offline after download; website itself, maps and GPS navigation are not offline-enabled. No private data exported, no rules changes. Manual UAT deferred.
+
+## Multi-trip catalog (v0.6.0)
+Public catalog at ?view=trips with active/archive filters; direct ?trip=ID links and default original trip remain compatible. Catalog and manifests are repository-managed, not editable in production UI. To add a trip, add public/trips/<id>/manifest.json and catalog entry, include only authorized assets, run CI, deploy; initialize Firestore trips/<id> ownerId and review sections for collaboration. Archive is a catalog label only, does not lock or delete data. Existing Tóc Tiên trip remains ACTIVE. No rules change. Manual UAT deferred.
