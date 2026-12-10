@@ -37,7 +37,7 @@ export async function showOnlineTrip(root:HTMLElement,id:string){
  let disposeReview:()=>void=()=>{},planOff:(()=>void)[]=[],lastKey='';
  function renderCollaboration(next:Activity[]){
   const key=JSON.stringify(next);if(key===lastKey)return;lastKey=key;disposeReview();planOff.forEach(off=>off());planOff=[];publicRows.replaceChildren();
-  const data=snap.data();const trip:Trip={schemaVersion:1,id,title:String(data.title),date:String(data.date),timezone:'Asia/Ho_Chi_Minh',status:'DRAFT',summary:String(data.summary),distance:'',duration:'',ascent:'',center:[0,0],zoom:2,itinerary:next,places:[],tracks:[],resources:[],checklist:[],weather:{updated:'',note:'',range:'',rain:''}};
+  const data=snap.data();if(!data)throw Error('Không tìm thấy chuyến đi');const trip:Trip={schemaVersion:1,id,title:String(data.title),date:String(data.date),timezone:'Asia/Ho_Chi_Minh',status:'DRAFT',summary:String(data.summary),distance:'',duration:'',ascent:'',center:[0,0],zoom:2,itinerary:next,places:[],tracks:[],resources:[],checklist:[],weather:{updated:'',note:'',range:'',rain:''}};
   const slots=new Map<string,HTMLElement>();
   if(!next.length)publicRows.append(el('p','Chưa có hoạt động.'));
   for(const item of next){const card=el('article');card.className='builder-activity';card.id='activity-'+item.id;const heading=el('h3',item.time+' · '+item.title),place=el('p',item.location),detail=el('p',item.detail),state=el('small',item.reviewable?'Chưa xác minh review':'Mốc tham khảo');card.append(heading,place,detail,state);publicRows.append(card);
