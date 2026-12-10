@@ -57,3 +57,6 @@ Online trips use PLANNING → REVIEW → FINALIZED → IN_PROGRESS → COMPLETED
 
 ## Stabilization RC1
 Online trip day mode and public TXT export including resources, verified snapshot labels; collaboration read-only outside review, membership join in planning/review, revoke/self-leave remain available. Finalization UI checks verified activity list and locked review sections; this is a client-side guard only, not a transactional server invariant. Existing rules unchanged. Direct API calls or concurrent edits can bypass finalization UI; do not describe state as guaranteed lock proof. No real account UAT. Static trip unchanged. Release candidate, not final release.
+
+## RC2 workspace redesign
+Shared app bar with Google account menu, horizontal responsive tabs, one visible workspace panel, hash deep links and keyboard navigation, owner-only builder/settings destinations. Legacy and online trip layouts share the shell. Existing collaboration remains inline; group management in separate tab. Day mode restricts available destinations rather than expanding all panels. Map invalidates size on tab activation. Catalog uses global account bar. Sources: NN/g Tabs Used Right and Material Design layout/navigation guidance. No rule changes. Authenticated and online trip visual UAT still outstanding.
