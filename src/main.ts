@@ -2,6 +2,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import './style.css';
 import {mountReview} from './review';
+import {mountAppBar,mountTabs} from './app-shell';
 import {readPlan} from './plan-value';
 import {readCatalog,tripUrl,type CatalogEntry} from './trip-catalog';
 import {stateLabels} from './trip-lifecycle';
@@ -28,6 +29,7 @@ function showCatalog(entries:CatalogEntry[]){
  select.onchange=draw;draw();mountOnlineCatalog(section,items=>{onlineEntries=items;draw();});
 }
 async function main(){
+ mountAppBar(app);
  if(new URLSearchParams(location.search).get('view')==='trips'){document.title='Danh sách chuyến đi | Trip Planner';showCatalog(await loadCatalog());return;}
  const id=new URLSearchParams(location.search).get('trip')||defaultId;
  if(!/^[a-z0-9-]+$/.test(id))throw Error('Trip ID không hợp lệ');
@@ -37,8 +39,8 @@ async function main(){
  if(t.id!==id)throw Error('Trip ID không khớp manifest');
  document.title=t.title+' | Trip Planner';
  const hero=el('header','','hero');hero.append(el('small','TRIP PLANNER / '+t.date),el('h1',t.title),el('p',t.summary),el('p',[t.distance,t.ascent,t.duration].join('  ·  '),'stats'),el('small',t.status+' · Số liệu tham khảo'));app.append(hero);const allTrips=document.createElement('a');allTrips.href='?view=trips';allTrips.className='trip-catalog-link';allTrips.textContent='← Tất cả chuyến đi';hero.prepend(allTrips);
- const nav=el('nav');app.append(nav);const body=el('main');app.append(body);
- function section(id:string,title:string){const s=el('section');s.id=id;s.append(el('h2',title));body.append(s);const a=document.createElement('a');a.textContent=title;a.href='#'+id;nav.append(a);return s;}
+ const body=el('main');app.append(body);
+ function section(id:string,title:string){const s=el('section');s.id=id;s.append(el('h2',title));body.append(s);return s;}
  const live=new Map<string,LivePlan>();
  const day=section('trip-day','Ngày đi');day.className='trip-day';const dayStatus=el('p','Đang tải lịch trình…','notice'),dayRows=el('div','','day-rows'),exportStatus=el('p');exportStatus.setAttribute('role','status');const dayActions=el('div','','day-actions');
  const toggle=el('button','Bật chế độ ngày đi');toggle.setAttribute('aria-pressed','false');toggle.onclick=()=>{const enabled=body.classList.toggle('day-mode');toggle.textContent=enabled?'Thoát chế độ ngày đi':'Bật chế độ ngày đi';toggle.setAttribute('aria-pressed',String(enabled));if(enabled)day.scrollIntoView({block:'start'});};
@@ -50,7 +52,7 @@ async function main(){
  const mapSec=section('map','Bản đồ');mapSec.append(el('p','Bản đồ khảo sát online; dùng ứng dụng GPS offline khi trekking.','notice'));
  mapSec.append(el('h3','Bản đồ trekking (Leaflet)'));
  const mapDiv=el('div','','map');mapSec.append(mapDiv);
- const map=L.map(mapDiv).setView(t.center,t.zoom);
+ const map=L.map(mapDiv).setView(t.center,t.zoom);window.addEventListener('trip-tab-change',()=>{if(mapDiv.getClientRects().length)requestAnimationFrame(()=>{map.invalidateSize();if(loaded.getLayers().length)map.fitBounds(loaded.getBounds(),{padding:[20,20]});});});
  const street=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
  const topo=L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'© OpenStreetMap contributors, SRTM | OpenTopoMap (CC-BY-SA)'});
  const layers=L.control.layers({'Đường phố':street,'Địa hình':topo}).addTo(map);
@@ -89,8 +91,9 @@ async function main(){
  const checklistProgress=el('p');gear.append(checklistProgress);function update(){checklistProgress.textContent=saved.length+'/'+t.checklist.length+' đã chuẩn bị';try{localStorage.setItem(key,JSON.stringify(saved));}catch{checklistProgress.textContent+=' · không lưu được trên thiết bị';}}
  t.checklist.forEach((item,i)=>{const label=el('label','','check');const cb=document.createElement('input');cb.type='checkbox';cb.checked=saved.includes(i);cb.onchange=()=>{saved=cb.checked?[...new Set([...saved,i])]:saved.filter(x=>x!==i);update();};label.append(cb,document.createTextNode(item));gear.append(label);});update();
  const resources=section('resources','Tài liệu');for(const r of t.resources){const row=el('p');row.append(link(r.title,r.url));resources.append(row);}resources.append(el('p','Các link nguồn từ kế hoạch trước, chưa kiểm tra lại nội dung. GPX cần tải và thử offline trước chuyến đi.','notice'));
- const review=section('review','Tài khoản & quản lý');mountReview(review,t,reviewSlots);
+ const review=section('review','Nhóm & quyết định');mountReview(review,t,reviewSlots);
  const safety=section('safety','An toàn');safety.append(el('p','Không đi khi có dông. Dừng kiểm tra ở mỗi ngã rẽ. Không cắt ngang rừng nếu lệch track. Có phương án quay lui và không cố hoàn thành khi trời tối. Website không thay thế ứng dụng GPS offline.'));
+ mountTabs(app,body,[{id:'itinerary',label:'Lịch trình',panels:[schedule]},{id:'map',label:'Bản đồ',panels:[mapSec]},{id:'places',label:'Địa điểm',panels:[food]},{id:'gear',label:'Checklist',panels:[gear]},{id:'weather',label:'Thời tiết',panels:[weather]},{id:'resources',label:'Tài liệu',panels:[resources]},{id:'safety',label:'An toàn',panels:[safety]},{id:'review',label:'Nhóm & quyết định',panels:[review]},{id:'trip-day',label:'Ngày đi',panels:[day]}]);
 }
 function drawElevation(segments:TrackPoint[][]){
  let min=Infinity,max=-Infinity,valid=0,total=0;

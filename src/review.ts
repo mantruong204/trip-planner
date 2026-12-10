@@ -11,7 +11,7 @@ function person(name:string,photo:string){const row=el('span');row.className='pe
 export function mountReview(root:HTMLElement,trip:Trip,slots:Map<string,HTMLElement>,permissions={decisions:true,join:true}){
  const panel=el('div');panel.className='review-panel';root.append(panel);
  const status=el('p');status.className='status';status.setAttribute('role','status');
- const account=el('div'),access=el('div'),content=el('div');account.className='account-strip';access.className='access-strip';content.className='review-content';panel.append(status,account,access,content);
+ const account=el('div'),access=el('div'),content=el('div');account.className='account-strip';access.className='access-strip';content.className='review-content';panel.append(status,account,access,content);account.hidden=true;
  const tripRef=doc(db,'trips',trip.id);
  let subscriptions:Unsubscribe[]=[],generation=0;
  function gate(message:string){for(const slot of slots.values()){slot.replaceChildren();const a=el('a',message) as HTMLAnchorElement;a.href='#review';slot.append(a);}}
