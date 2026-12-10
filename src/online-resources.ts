@@ -1,5 +1,6 @@
 import L from 'leaflet';
 import {auth,db} from './firebase';
+import {canManageResources} from './trip-lifecycle';
 import {onAuthStateChanged} from 'firebase/auth';
 import {collection,doc,onSnapshot,query,limit,addDoc,updateDoc,deleteDoc} from 'firebase/firestore';
 import {safeResourceUrl,validateResource,type TripResource,type ResourceKind} from './resource-model';
@@ -32,7 +33,7 @@ export function mountTripResources(root:HTMLElement,tripId:string,ownerId:string
  if(href&&k!=='CHECKLIST'){const a=document.createElement('a');a.href=href;a.target='_blank';a.rel='noopener noreferrer';a.textContent=k==='PLACE'?'Mở Google Maps':k==='GPX'?'Mở nguồn / tải GPX':'Mở tài liệu';row.append(a);}
  if(canEdit()){const actions=el('div');actions.className='builder-actions';const edit=el('button','Sửa') as HTMLButtonElement;edit.onclick=()=>{selected=item.id;formHeading.textContent='Sửa tài nguyên';kind.value=item.kind;title.value=item.title;detail.value=item.detail;url.value=item.url;syncKind();cancel.hidden=false;form.scrollIntoView({block:'nearest'});};actions.append(edit);action(actions,'Xóa',async()=>{if(!window.confirm('Xóa tài nguyên công khai này?'))return false;await deleteDoc(doc(ref,item.id));if(selected===item.id)reset();});row.append(actions);}group.append(row);}list.append(group);}}
  form.onsubmit=async e=>{e.preventDefault();if(!canEdit())return;const value={kind:kind.value as ResourceKind,title:title.value.trim(),detail:detail.value.trim(),url:url.value.trim()};if(!validateResource(value)){status.textContent='Thông tin không hợp lệ. Chỉ dùng link HTTPS không chứa thông tin đăng nhập.';return;}save.disabled=true;try{if(selected)await updateDoc(doc(ref,selected),value);else{if(items.length>=100)throw Error('Tối đa 100 tài nguyên trên giao diện.');await addDoc(ref,value);}reset();status.textContent='Đã lưu tài nguyên.';}catch(err){status.textContent=String(err);}finally{save.disabled=false;}};
- onAuthStateChanged(auth,()=>{reset();draw();});onSnapshot(doc(db,'onlineTrips',tripId),s=>{active=s.data()?.state==='ACTIVE';draw();},()=>{active=false;draw();});onSnapshot(query(ref,limit(100)),q=>{items=q.docs.map(d=>({id:d.id,...d.data()} as TripResource));ready=true;draw();},e=>{ready=false;draw();status.textContent=String(e);});
+ onAuthStateChanged(auth,()=>{reset();draw();});onSnapshot(doc(db,'onlineTrips',tripId),s=>{active=canManageResources(s.data()?.state);draw();},()=>{active=false;draw();});onSnapshot(query(ref,limit(100)),q=>{items=q.docs.map(d=>({id:d.id,...d.data()} as TripResource));ready=true;draw();},e=>{ready=false;draw();status.textContent=String(e);});
 }
 export function mountLocalGPX(root:HTMLElement,tripId:string){
  const info=el('p','GPX nhập từ file chỉ lưu trên thiết bị này. Muốn chia sẻ với nhóm, thêm link nguồn GPX trong tài nguyên. Bản đồ nền cần Internet.');const mapDiv=el('div');mapDiv.className='map';const status=el('p');status.setAttribute('role','status');const rows=el('div');const input=document.createElement('input');input.type='file';input.accept='.gpx,application/gpx+xml';const label=el('label','Nhập GPX cá nhân');label.append(input);root.append(info,mapDiv,label,status,rows);

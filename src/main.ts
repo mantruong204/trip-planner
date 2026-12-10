@@ -4,6 +4,7 @@ import './style.css';
 import {mountReview} from './review';
 import {readPlan} from './plan-value';
 import {readCatalog,tripUrl,type CatalogEntry} from './trip-catalog';
+import {stateLabels} from './trip-lifecycle';
 import {tripSummary,summaryText,type LivePlan} from './trip-summary';
 import {db} from './firebase';
 import {mountOnlineCatalog,showOnlineTrip} from './online-trips';
@@ -21,9 +22,9 @@ function showCatalog(entries:CatalogEntry[]){
  let onlineEntries:CatalogEntry[]=[];
  const header=el('header','','hero');header.append(el('small','TRIP PLANNER'),el('h1','Danh sách chuyến đi'),el('p','Chọn một chuyến đi để xem lịch trình và bản đồ.'));app.append(header);
  const body=el('main');app.append(body);const section=el('section');body.append(section);const select=document.createElement('select');select.setAttribute('aria-label','Lọc chuyến đi');
- for(const [value,title] of [['all','Tất cả'],['ACTIVE','Đang lên kế hoạch'],['ARCHIVED','Lưu trữ']]){const o=document.createElement('option');o.value=value;o.textContent=title;select.append(o);}
+ for(const [value,title] of [['all','Tất cả'],['ACTIVE','Chưa lưu trữ'],['ARCHIVED','Lưu trữ']]){const o=document.createElement('option');o.value=value;o.textContent=title;select.append(o);}
  const rows=el('div','','trip-catalog-grid');section.append(select,rows);
- function draw(){rows.replaceChildren();const filtered=[...entries,...onlineEntries].sort((a,b)=>b.date.localeCompare(a.date)).filter(x=>select.value==='all'||x.state===select.value);if(!filtered.length)rows.append(el('p','Chưa có chuyến đi trong nhóm này.'));for(const t of filtered){const row=el('article','','trip-catalog-card');row.append(el('small',t.date+' · '+(t.state==='ARCHIVED'?'Lưu trữ':'Đang lên kế hoạch')),el('h2',t.title),el('p',t.summary));const a=document.createElement('a');a.href=tripUrl(t.id);a.textContent='Mở chuyến đi';row.append(a);rows.append(row);}}
+ function draw(){rows.replaceChildren();const filtered=[...entries,...onlineEntries].sort((a,b)=>b.date.localeCompare(a.date)).filter(x=>select.value==='all'||(select.value==='ACTIVE'?x.state!=='ARCHIVED':x.state===select.value));if(!filtered.length)rows.append(el('p','Chưa có chuyến đi trong nhóm này.'));for(const t of filtered){const row=el('article','','trip-catalog-card');row.append(el('small',t.date+' · '+stateLabels[t.state]),el('h2',t.title),el('p',t.summary));const a=document.createElement('a');a.href=tripUrl(t.id);a.textContent='Mở chuyến đi';row.append(a);rows.append(row);}}
  select.onchange=draw;draw();mountOnlineCatalog(section,items=>{onlineEntries=items;draw();});
 }
 async function main(){
