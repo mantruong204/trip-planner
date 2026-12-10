@@ -27,3 +27,6 @@ Known limitations: old activity events without timestamps cannot be recovered; a
 
 ## Phase 5.7 — finish remaining requirements
 New atomic immutable membership events for approvals and revocations; status events for review lock/reopen; withdrawal timestamps. Membership is soft-revoked rather than deleted. Rejoining records joinedAt and the UI excludes older ballots; legacy members without joinedAt retain historical ballots. Edit history is private to organizer and proposal author. Existing event data remains; missing historical events are not reconstructed. Bulk review actions now use sequential per-section transactions to avoid rules access limits; a partial failure can leave some sections changed, so retry remaining sections. New rules must be published before deploy; old clients cannot approve/revoke/lock/withdraw after rules switch. Manual UAT deferred per user request.
+
+## Decision overview (v0.5.7)
+Member/organizer overview reuses existing section, membership, proposal and ballot subscriptions. Shows locked count, personal participation, per-activity vote totals and filters for outstanding decisions. No automatic acceptance and no new permissions. No manual UAT yet. This is an additional usability feature selected during autonomous development.
