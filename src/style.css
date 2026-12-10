@@ -46,3 +46,5 @@ body{background:#eef3ef;color:var(--ink)}#app{max-width:1120px}main{gap:20px;pad
 .builder-activity{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;background:#f7faf7}.builder-activity h3{margin:0 0 8px}.builder-activity p{margin:4px 0;overflow-wrap:anywhere}.builder-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.builder-actions button{min-height:44px}.online-trip-form input[type=checkbox]{width:20px;height:20px;accent-color:var(--forest)}
 
 .resource-group{margin:16px 0}.resource-group .builder-activity a{display:inline-block;padding:8px 0;overflow-wrap:anywhere}.resource-group .check{display:flex;gap:10px;align-items:center}.online-trip-form select{font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px}.resource-group .builder-activity input[type=checkbox]{width:20px;height:20px;accent-color:var(--forest)}
+
+.day-mode>section#itinerary{display:none}.day-mode>section#gear{display:block}.day-mode>section#map{display:block}
