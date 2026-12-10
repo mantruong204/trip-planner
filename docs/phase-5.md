@@ -45,3 +45,6 @@ Public Firestore onlineTrips metadata, creator restricted to owner of original t
 
 ## Itinerary Builder (v0.6.2)
 Online trip activity collection with public reads and owner-only edits while active. Add, edit, delete, reorder by adjacent position swap, time/place/detail and reviewable flag. UI limit 100; concurrent additions from different tabs can share position and require later repair. Activity edits/deletes blocked once a corresponding review section exists to protect future collaboration history. No collaboration wiring yet. Static trip unchanged. Requires rules publish after CI; manual UAT deferred.
+
+## Online collaboration (v0.6.3)
+Reuses existing review module with online activity definitions and public accepted-plan cards. Organizer initializes missing review sections using existing dashboard action. Base activity content immutable after initialization, position still editable. Archive blocks section and proposal decisions; existing membership operations remain allowed by rules and lifecycle hardening is deferred. Archived UI hides collaboration. Activity changes remount review listeners and can discard in-progress feedback drafts. No real-account UAT yet; publish rules after CI before merge.

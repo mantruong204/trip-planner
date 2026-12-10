@@ -19,7 +19,7 @@ export function mountReview(root:HTMLElement,trip:Trip,slots:Map<string,HTMLElem
  const report=(err:unknown)=>{status.textContent='Không thực hiện được: '+(err instanceof Error?err.message:String(err));};
  function action(parent:HTMLElement,label:string,fn:()=>Promise<unknown>,feedback:HTMLElement=status){const b=el('button',label) as HTMLButtonElement;b.type='button';b.onclick=async()=>{b.disabled=true;feedback.textContent='';try{const result=await fn();feedback.textContent=result===false?'Đã hủy.':'Đã lưu.';}catch(e){feedback.textContent='Không thực hiện được: '+(e instanceof Error?e.message:String(e));}finally{b.disabled=false;}};parent.append(b);return b;}
  function stop(){for(const off of subscriptions)off();subscriptions=[];}
- onAuthStateChanged(auth,user=>{
+ const authOff=onAuthStateChanged(auth,user=>{
   stop();const epoch=++generation;account.replaceChildren();access.replaceChildren();content.replaceChildren();status.textContent='';
   if(!user){gate('Đăng nhập để đồng ý hoặc góp ý');account.append(el('p','Đăng nhập Google để xin quyền review. Guest vẫn xem được kế hoạch.'));action(account,'Đăng nhập Google',()=>signInWithPopup(auth,google));return;}
   gate('Đang kiểm tra quyền review…');account.append(person(user.displayName||'Member',user.photoURL||''));action(account,'Đăng xuất',()=>signOut(auth));
@@ -123,9 +123,8 @@ export function mountReview(root:HTMLElement,trip:Trip,slots:Map<string,HTMLElem
       snap.forEach(r=>{const row=el('div');row.append(el('p',String(r.data().displayName||'Member')));action(row,'Duyệt',async()=>{const batch=writeBatch(db);const event=doc(collection(tripRef,'membershipEvents'));batch.set(event,{uid:r.id,kind:'JOINED',createdAt:serverTimestamp()});batch.set(doc(tripRef,'members',r.id),{role:'MEMBER',membershipEventId:event.id,joinedAt:serverTimestamp()});batch.delete(r.ref);await batch.commit();});action(row,'Từ chối',()=>deleteDoc(r.ref));list.append(row);});
     },report));
     action(requests,'Khởi tạo review còn thiếu',async()=>{
-      const {getDoc}=await import('firebase/firestore');
       for(const item of trip.itinerary.filter(x=>x.reviewable)){
-       const ref=doc(tripRef,'sections',item.id);if(!(await getDoc(ref)).exists())await setDoc(ref,{title:item.title,value:item.time+' — '+item.detail,revision:1,status:'OPEN'});
+       const ref=doc(tripRef,'sections',item.id);await runTransaction(db,async tx=>{if(!(await tx.get(ref)).exists())tx.set(ref,{title:item.title,value:item.time+' — '+item.detail,revision:1,status:'OPEN'});});
       }
     });
    }
@@ -256,4 +255,5 @@ export function mountReview(root:HTMLElement,trip:Trip,slots:Map<string,HTMLElem
    }
   }
  },report);
+ return ()=>{generation++;authOff();stop();panel.remove();};
 }
