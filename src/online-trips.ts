@@ -2,6 +2,7 @@ import {auth,db,google} from './firebase';
 import {onAuthStateChanged,signInWithPopup,signOut} from 'firebase/auth';
 import {collection,doc,getDoc,onSnapshot,query,limit,serverTimestamp,writeBatch,updateDoc} from 'firebase/firestore';
 import type {CatalogEntry} from './trip-catalog';
+import {mountItineraryBuilder} from './itinerary-builder';
 const creatorTrip='toc-tien-thi-vai-20261212';
 const el=(tag:string,text='')=>{const n=document.createElement(tag);n.textContent=text;return n;};
 export function mountOnlineCatalog(root:HTMLElement,onEntries:(entries:CatalogEntry[])=>void){
@@ -17,7 +18,7 @@ export function mountOnlineCatalog(root:HTMLElement,onEntries:(entries:CatalogEn
    const date=document.createElement('input');date.type='date';date.required=true;
    const summary=document.createElement('textarea');summary.required=true;summary.maxLength=500;
    for(const [label,input] of [['Tên chuyến đi',title],['Ngày đi',date],['Mô tả công khai',summary]] as const){const l=el('label',label);l.append(input);form.append(l);}
-   form.append(el('small','Thông tin sẽ công khai. Chỉ tạo thông tin cơ bản; lịch trình chi tiết bổ sung ở bước sau.'));
+   form.append(el('small','Thông tin sẽ công khai. Sau khi tạo, có thể thêm các hoạt động trong lịch trình.'));
    const submit=el('button','Tạo chuyến đi') as HTMLButtonElement;submit.type='submit';form.append(submit);controls.append(form);
    form.onsubmit=async e=>{e.preventDefault();if(!title.value.trim()||!summary.value.trim())return;submit.disabled=true;try{const id='online-'+crypto.randomUUID();const b=writeBatch(db);b.set(doc(db,'trips',id),{ownerId:user.uid});b.set(doc(db,'onlineTrips',id),{ownerId:user.uid,title:title.value.trim(),date:date.value,summary:summary.value.trim(),state:'ACTIVE',createdAt:serverTimestamp()});await b.commit();location.href='?trip='+id;}catch(err){status.textContent=String(err);}finally{submit.disabled=false;}};
   }catch(e){status.textContent='Không kiểm tra được quyền tạo chuyến đi.';}
@@ -26,7 +27,7 @@ export function mountOnlineCatalog(root:HTMLElement,onEntries:(entries:CatalogEn
 export async function showOnlineTrip(root:HTMLElement,id:string){
  const ref=doc(db,'onlineTrips',id),snap=await getDoc(ref);if(!snap.exists())throw Error('Không tìm thấy chuyến đi');
  const heading=el('h1'),summary=el('p'),date=el('p'),status=el('p'),header=el('header');header.className='hero';const back=document.createElement('a');back.href='?view=trips';back.textContent='← Tất cả chuyến đi';header.append(back,heading,date,summary,status);root.append(header);
- const body=el('main'),section=el('section');body.append(section);root.append(body);section.append(el('h2','Lịch trình'),el('p','Chuyến đi mới chưa có lịch trình. Chức năng xây dựng lịch trình sẽ được bổ sung ở phiên bản tiếp theo.'));
+ const body=el('main'),section=el('section');body.append(section);root.append(body);section.append(el('h2','Lịch trình'));mountItineraryBuilder(section,id,String(snap.data().ownerId));
  const editor=el('section');body.append(editor);editor.hidden=true;
  let current=snap.data();function draw(){heading.textContent=String(current.title);document.title=heading.textContent+' | Trip Planner';summary.textContent=String(current.summary);date.textContent=String(current.date);status.textContent=current.state==='ARCHIVED'?'Đã lưu trữ':'Đang lên kế hoạch';}
  draw();onSnapshot(ref,s=>{if(s.exists()){current=s.data();draw();}});
