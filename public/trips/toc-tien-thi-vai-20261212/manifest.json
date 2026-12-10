@@ -122,7 +122,12 @@
       ]
     }
   ],
-  "tracks": [],
+  "tracks": [
+    {
+      "name": "Tóc Tiên – Thị Vải · Hiếu Nguyễn Hoàng / Wikiloc",
+      "path": "toc-tien-thi-vai.gpx"
+    }
+  ],
   "resources": [
     {
       "title": "Wikiloc – track 7,44 km",
