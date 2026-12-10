@@ -1,3 +1,4 @@
+import {styleButton} from './ui';
 import {auth,db,google} from './firebase';
 import {onAuthStateChanged,signInWithPopup,signOut,getIdTokenResult} from 'firebase/auth';
 import {doc,collection,onSnapshot,setDoc,addDoc,updateDoc,deleteDoc,serverTimestamp,query,limit,writeBatch,runTransaction,orderBy,getDocs} from 'firebase/firestore';
@@ -18,7 +19,7 @@ export function mountReview(root:HTMLElement,trip:Trip,slots:Map<string,HTMLElem
  gate(permissions.decisions?'Đăng nhập để đồng ý hoặc góp ý':'Đăng nhập để xem lịch sử nhóm');
  if(!permissions.decisions)panel.prepend(el('p','Chế độ xem lịch sử · Không nhận biểu quyết mới.'));
  const report=(err:unknown)=>{status.textContent='Không thực hiện được: '+(err instanceof Error?err.message:String(err));};
- function action(parent:HTMLElement,label:string,fn:()=>Promise<unknown>,feedback:HTMLElement=status){const b=el('button',label) as HTMLButtonElement;b.type='button';b.onclick=async()=>{b.disabled=true;feedback.textContent='';try{const result=await fn();feedback.textContent=result===false?'Đã hủy.':'Đã lưu.';}catch(e){feedback.textContent='Không thực hiện được: '+(e instanceof Error?e.message:String(e));}finally{b.disabled=false;}};parent.append(b);return b;}
+ function action(parent:HTMLElement,label:string,fn:()=>Promise<unknown>,feedback:HTMLElement=status){const b=styleButton(el('button',label)) as HTMLButtonElement;b.type='button';b.onclick=async()=>{b.disabled=true;feedback.textContent='';try{const result=await fn();feedback.textContent=result===false?'Đã hủy.':'Đã lưu.';}catch(e){feedback.textContent='Không thực hiện được: '+(e instanceof Error?e.message:String(e));}finally{b.disabled=false;}};parent.append(b);return b;}
  function stop(){for(const off of subscriptions)off();subscriptions=[];}
  const authOff=onAuthStateChanged(auth,user=>{
   stop();const epoch=++generation;account.replaceChildren();access.replaceChildren();content.replaceChildren();status.textContent='';
@@ -152,7 +153,7 @@ export function mountReview(root:HTMLElement,trip:Trip,slots:Map<string,HTMLElem
      if(permissions.decisions&&s.status==='OPEN'){
       const controls=el('div');controls.className='inline-actions';area.append(controls);
       for(const [id,label] of [['agree','Đồng ý']]){
-       const btn=doAction(id==='agree'?controls:feedback,label,()=>cast(id,0));btn.setAttribute('aria-pressed','false');btn.className=id==='agree'?'agree-action':'secondary-vote';voteButtons.set(id,btn);
+       const btn=doAction(id==='agree'?controls:feedback,label,()=>cast(id,0));btn.setAttribute('aria-pressed','false');btn.classList.add(id==='agree'?'agree-action':'secondary-vote');if(id==='agree')styleButton(btn,'positive');voteButtons.set(id,btn);
       }
       const open=el('button','Góp ý') as HTMLButtonElement;open.type='button';open.className='feedback-action';open.setAttribute('aria-expanded','false');open.onclick=()=>{feedback.open=!feedback.open;};feedback.addEventListener('toggle',()=>open.setAttribute('aria-expanded',String(feedback.open)));controls.append(open);feedback.classList.add('button-controlled');
       const plan=readPlan(item,s.value,s.revision);
@@ -164,7 +165,7 @@ export function mountReview(root:HTMLElement,trip:Trip,slots:Map<string,HTMLElem
       function field(label:string,input:HTMLElement){const l=el('label',label);l.append(input);form.append(l);}
       form.append(el('h4','Đề xuất thay đổi'),el('small','Giữ nguyên các ô không muốn đổi. Chỉ giờ, địa điểm và nội dung được chấp nhận mới công khai; lý do vẫn nội bộ.'));
       field('Thời điểm',time);field('Địa điểm (tên hoặc địa chỉ)',place);field('Nội dung',detail);field('Lý do (tùy chọn)',reason);
-      doAction(form,'Gửi đề xuất',async()=>{const next={time:time.value.trim(),place:place.value.trim(),detail:detail.value.trim()};if(JSON.stringify(next)===JSON.stringify(plan))throw Error('Cần thay đổi ít nhất một nội dung');const value=encodePlan(next);const id=doc(collection(ref,'proposals')).id;await cast(id,1,{id,value,reason:reason.value.trim()});reason.value='';});
+      styleButton(doAction(form,'Gửi đề xuất',async()=>{const next={time:time.value.trim(),place:place.value.trim(),detail:detail.value.trim()};if(JSON.stringify(next)===JSON.stringify(plan))throw Error('Cần thay đổi ít nhất một nội dung');const value=encodePlan(next);const id=doc(collection(ref,'proposals')).id;await cast(id,1,{id,value,reason:reason.value.trim()});reason.value='';}),'primary');
       const formFold=document.createElement('details');formFold.className='new-proposal-fold';formFold.append(el('summary','+ Tạo đề xuất mới'),form);feedback.append(formFold);
       open.onclick=()=>{feedback.open=!feedback.open;if(feedback.open&&proposalDocs.length===0)formFold.open=true;};
      }
@@ -239,7 +240,7 @@ export function mountReview(root:HTMLElement,trip:Trip,slots:Map<string,HTMLElem
            tx.update(entry,{proposedValue:value,reason:why,version,editId:event.id});
           });
          });card.append(editor);
-         doAction(card,'Rút đề xuất',()=>updateDoc(entry,{status:'WITHDRAWN',withdrawnAt:serverTimestamp()}));
+         styleButton(doAction(card,'Rút đề xuất',()=>updateDoc(entry,{status:'WITHDRAWN',withdrawnAt:serverTimestamp()})),'danger');
         }
         if(organizer)doAction(card,'Chấp nhận',async()=>{if(!window.confirm('Chấp nhận đề xuất và cập nhật kế hoạch công khai?'))return false;await runTransaction(db,async tx=>{const current=await tx.get(ref),proposal=await tx.get(entry);const a=current.data(),b=proposal.data();if(!a||!b||a.status!=='OPEN'||b.status!=='PENDING'||a.revision!==b.baseRevision||(b.version??1)!==(x.version??1)||b.proposedValue!==x.proposedValue)throw Error('Đề xuất đã thay đổi; hãy xem lại trước khi chấp nhận');tx.update(entry,{status:'ACCEPTED',resolvedAt:serverTimestamp(),resolvedBy:user!.uid});tx.update(ref,{value:b.proposedValue,revision:a.revision+1,status:'OPEN',acceptedProposalId:d.id});});});
        }

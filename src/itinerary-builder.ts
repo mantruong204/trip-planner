@@ -1,3 +1,4 @@
+import {styleButton} from './ui';
 import {auth,db} from './firebase';
 import {canBuild} from './trip-lifecycle';
 import {onAuthStateChanged} from 'firebase/auth';
@@ -19,8 +20,8 @@ export function mountItineraryBuilder(root:HTMLElement,tripId:string,ownerId:str
  const formTitle=el('h3','Thêm hoạt động');
  form.append(formTitle);
  for(const [label,input] of [['Tên hoạt động',title],['Thời điểm',time],['Địa điểm',location],['Nội dung',detail],['Cho phép góp ý',review]] as const){const l=el('label',label);l.append(input);form.append(l);}
- const save=el('button','Lưu hoạt động') as HTMLButtonElement;save.type='submit';
- const cancel=el('button','Hủy chỉnh sửa') as HTMLButtonElement;cancel.type='button';cancel.hidden=true;
+ const save=styleButton(el('button','Lưu hoạt động'),'primary') as HTMLButtonElement;save.type='submit';
+ const cancel=styleButton(el('button','Hủy chỉnh sửa'),'quiet') as HTMLButtonElement;cancel.type='button';cancel.hidden=true;
  form.append(save,cancel);editor.append(form);editor.hidden=true;
  const canEdit=()=>active&&loaded&&auth.currentUser?.uid===ownerId;
  function reset(){selected=null;dirty=false;form.reset();review.checked=true;formTitle.textContent='Thêm hoạt động';cancel.hidden=true;}
