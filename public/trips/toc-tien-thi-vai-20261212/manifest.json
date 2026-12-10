@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "id": "toc-tien-thi-vai-20261212",
+  "title": "Tóc Tiên × Thị Vải",
+  "date": "2026-12-12",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "status": "DRAFT",
+  "summary": "Trekking hai đỉnh · kế hoạch dự kiến",
+  "distance": "7–9 km",
+  "duration": "5–7 giờ",
+  "ascent": "~667 m",
+  "center": [
+    10.59,
+    107.06
+  ],
+  "zoom": 11,
+  "itinerary": [
+    {
+      "time": "06:00",
+      "title": "Xuất phát từ ĐHSPKT",
+      "detail": "Đi xe máy; giờ dự kiến",
+      "reviewable": true
+    },
+    {
+      "time": "07:30–08:00",
+      "title": "Ăn sáng tại Phú Mỹ",
+      "detail": "Hủ tiếu; quán chưa chốt",
+      "reviewable": true
+    },
+    {
+      "time": "08:00–08:45",
+      "title": "Gửi xe và chuẩn bị",
+      "detail": "Điểm gửi xe và phương tiện nối hai chân núi chưa xác minh",
+      "reviewable": true
+    },
+    {
+      "time": "08:45",
+      "title": "Bắt đầu leo Tóc Tiên",
+      "detail": "Kiểm tra thời tiết, GPS offline",
+      "reviewable": true
+    },
+    {
+      "time": "10:45",
+      "title": "Đỉnh Tóc Tiên",
+      "detail": "Mốc ước tính",
+      "reviewable": false
+    },
+    {
+      "time": "12:00",
+      "title": "Nghỉ ăn trưa",
+      "detail": "Chọn vị trí an toàn",
+      "reviewable": true
+    },
+    {
+      "time": "14:30",
+      "title": "Đỉnh Thị Vải",
+      "detail": "Mốc ước tính",
+      "reviewable": false
+    },
+    {
+      "time": "16:00",
+      "title": "Xuống núi theo đường chùa",
+      "detail": "Mốc ước tính; ưu tiên an toàn",
+      "reviewable": false
+    }
+  ],
+  "places": [
+    {
+      "name": "Hủ tiếu Nam Vang Phương Nghi",
+      "query": "Hủ tiếu Nam Vang Phương Nghi Phú Mỹ",
+      "note": "Ưu tiên tham khảo"
+    },
+    {
+      "name": "Hủ tiếu Huỳnh Anh",
+      "query": "Hủ tiếu Huỳnh Anh Phú Mỹ",
+      "note": "Cần xác minh địa chỉ"
+    },
+    {
+      "name": "Hủ tiếu Nam Vang Cây Dừa",
+      "query": "Hủ tiếu Nam Vang Cây Dừa Phú Mỹ",
+      "note": "Phương án dự phòng"
+    },
+    {
+      "name": "Núi Tóc Tiên",
+      "query": "Núi Tóc Tiên Phú Mỹ",
+      "note": "Ghim không thay thế điểm bắt đầu GPX"
+    },
+    {
+      "name": "Núi Thị Vải",
+      "query": "Núi Thị Vải Phú Mỹ",
+      "note": "Ghim không thay thế đỉnh GPS"
+    },
+    {
+      "name": "Linh Sơn Bửu Thiền Tự",
+      "query": "Linh Sơn Bửu Thiền Tự Phú Mỹ",
+      "note": "Đường xuống dự kiến"
+    }
+  ],
+  "tracks": [],
+  "resources": [
+    {
+      "title": "Wikiloc – track 7,44 km",
+      "url": "https://www.wikiloc.com/hiking-trails/toc-tien-thi-vai-222884450"
+    },
+    {
+      "title": "Wikiloc – track dự phòng",
+      "url": "https://www.wikiloc.com/walking-trails/nui-thi-vai-toc-tien-246621690"
+    },
+    {
+      "title": "YouTube – Hướng dẫn leo Tóc Tiên",
+      "url": "https://www.youtube.com/watch?v=Vb12wsJhHao"
+    },
+    {
+      "title": "YouTube – Tóc Tiên qua Thị Vải",
+      "url": "https://www.youtube.com/watch?v=eS8iH6DDVCQ"
+    },
+    {
+      "title": "YouTube – Đường Thị Vải",
+      "url": "https://www.youtube.com/watch?v=sAamZwrc7e0"
+    },
+    {
+      "title": "Organic Maps (iOS)",
+      "url": "https://apps.apple.com/vn/app/id1567437057"
+    }
+  ],
+  "checklist": [
+    "GPX và bản đồ offline",
+    "Giày bám tốt",
+    "Nước lọc và điện giải",
+    "Đồ ăn trưa và snack",
+    "Găng tay",
+    "Pin dự phòng",
+    "Áo mưa",
+    "Kem chống nắng",
+    "Kiểm tra thời tiết và phương án quay lui"
+  ],
+  "weather": {
+    "updated": "2026-12-08",
+    "note": "Dự báo cũ khu vực Vũng Tàu, không phải đỉnh núi. Cần cập nhật trước khi đi.",
+    "range": "29–34°C",
+    "rain": "Có khả năng dông sáng sớm theo dự báo cũ"
+  }
+}

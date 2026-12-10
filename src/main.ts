@@ -1,0 +1,58 @@
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import './style.css';
+import {parseGPX,distance} from './gpx';
+import type {Trip,TrackPoint} from './types';
+const app=document.querySelector<HTMLDivElement>('#app')!;
+const base=import.meta.env.BASE_URL;
+const defaultId='toc-tien-thi-vai-20261212';
+const el=(tag:string,text='',cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;return n;};
+function link(title:string,url:string){const a=document.createElement('a');a.textContent=title;a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;}
+async function main(){
+ const id=new URLSearchParams(location.search).get('trip')||defaultId;
+ if(!/^[a-z0-9-]+$/.test(id))throw Error('Trip ID không hợp lệ');
+ const root=base+'trips/'+id+'/';const res=await fetch(root+'manifest.json');if(!res.ok)throw Error('Không tìm thấy trip');
+ const t:Trip=await res.json();if(t.schemaVersion!==1)throw Error('Schema không được hỗ trợ');
+ document.title=t.title+' | Trip Planner';
+ const hero=el('header','','hero');hero.append(el('small','TRIP PLANNER / '+t.date),el('h1',t.title),el('p',t.summary),el('p',[t.distance,t.ascent,t.duration].join('  ·  '),'stats'),el('small',t.status+' · Số liệu tham khảo'));app.append(hero);
+ const nav=el('nav');app.append(nav);const body=el('main');app.append(body);
+ function section(id:string,title:string){const s=el('section');s.id=id;s.append(el('h2',title));body.append(s);const a=document.createElement('a');a.textContent=title;a.href='#'+id;nav.append(a);return s;}
+ const mapSec=section('map','Bản đồ');mapSec.append(el('p',t.tracks.length?'Kiểm tra track trước khi sử dụng.':'Bản đồ khu vực ước tính. Chưa có GPX gốc; không dùng để dẫn đường trong rừng.','notice'));
+ const mapDiv=el('div','','map');mapSec.append(mapDiv);
+ const map=L.map(mapDiv).setView(t.center,t.zoom);
+ const street=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+ const topo=L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'© OpenStreetMap contributors, SRTM | OpenTopoMap (CC-BY-SA)'});
+ const layers=L.control.layers({'Đường phố':street,'Địa hình':topo}).addTo(map);
+ for(const p of t.places){if(p.coordinates){const m=L.circleMarker(p.coordinates,{radius:7}).addTo(map);const pop=el('div');pop.append(el('strong',p.name),el('p',p.note));m.bindPopup(pop);}}
+ const full=el('button','Toàn màn hình');full.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(mapDiv.requestFullscreen)await mapDiv.requestFullscreen();else{mapDiv.style.height=mapDiv.style.height?'':'80vh';mapDiv.style.maxHeight=mapDiv.style.maxHeight?'':'80vh';}map.invalidateSize();}catch{map.invalidateSize();}};mapSec.append(full);document.addEventListener('fullscreenchange',()=>map.invalidateSize());
+ const label=el('label','Nhập GPX từ thiết bị (không upload lên server)');const input=document.createElement('input');input.type='file';input.accept='.gpx,application/gpx+xml';input.multiple=true;label.append(input);mapSec.append(label);
+ const status=el('p');status.setAttribute('role','status');mapSec.append(status);const tracks=el('div');mapSec.append(tracks);const colors=['#ce473b','#7548b2','#157f87'];let count=0;
+ function addTrack(name:string,xml:string){const segments=parseGPX(xml);if(!segments.length)throw Error('GPX không có đường đi hợp lệ');
+ const color=colors[count++%colors.length];const layer=L.featureGroup(segments.map(s=>L.polyline(s.map(p=>[p.lat,p.lon] as L.LatLngTuple),{color,weight:4}))).addTo(map);
+ const layerTitle=document.createElement('span');layerTitle.textContent=name;layers.addOverlay(layer,layerTitle.outerHTML);map.fitBounds(layer.getBounds(),{padding:[20,20]});
+ const row=el('div','','track');row.append(el('strong',name),el('small',segments.reduce((n,s)=>n+s.length,0)+' điểm GPS'));
+ const chart=drawElevation(segments);if(chart)row.append(chart);
+ const focus=el('button','Xem toàn bộ track');focus.onclick=()=>{if(!map.hasLayer(layer))layer.addTo(map);map.fitBounds(layer.getBounds(),{padding:[20,20]});};row.append(focus);
+ const btn=el('button','Xóa track');btn.onclick=()=>{map.removeLayer(layer);layers.removeLayer(layer);row.remove();};row.append(btn);tracks.append(row);}
+ input.onchange=async()=>{for(const file of Array.from(input.files||[])){try{if(file.size>10*1024*1024)throw Error('GPX vượt 10 MB');addTrack(file.name,await file.text());status.textContent='Đã nhập GPX. Track chỉ lưu trong phiên hiện tại.';}catch(e){status.textContent=String(e);}}input.value='';};
+ for(const tr of t.tracks){try{const response=await fetch(root+tr.path);if(!response.ok)throw Error('Không tải được GPX');addTrack(tr.name,await response.text());const a=link('Tải '+tr.name,root+tr.path);a.download=tr.path.split('/').pop()||'track.gpx';mapSec.append(a);}catch(e){status.textContent=String(e);}}
+ const schedule=section('itinerary','Lịch trình');for(const item of t.itinerary){const row=el('article','','timeline');row.append(el('strong',item.time),el('h3',item.title),el('p',item.detail));if(item.reviewable)row.append(el('small','Có thể review · chưa kết nối Firebase','review'));schedule.append(row);}
+ const food=section('places','Địa điểm');for(const p of t.places){const row=el('article');row.append(el('h3',p.name),el('p',p.note),link('Mở Google Maps','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.query)));food.append(row);}
+ const weather=section('weather','Thời tiết');weather.append(el('p',t.weather.note,'notice'),el('h3',t.weather.range),el('p',t.weather.rain),el('small','Nguồn tham khảo ngày '+t.weather.updated));
+ const gear=section('gear','Checklist cá nhân');const key='trip-planner:'+t.id+':checklist';let saved:number[]=[];try{const x=JSON.parse(localStorage.getItem(key)||'[]');if(Array.isArray(x))saved=[...new Set(x.filter(i=>Number.isInteger(i)&&i>=0&&i<t.checklist.length))];}catch{}
+ const progress=el('p');gear.append(progress);function update(){progress.textContent=saved.length+'/'+t.checklist.length+' đã chuẩn bị';try{localStorage.setItem(key,JSON.stringify(saved));}catch{progress.textContent+=' · không lưu được trên thiết bị';}}
+ t.checklist.forEach((item,i)=>{const label=el('label','','check');const cb=document.createElement('input');cb.type='checkbox';cb.checked=saved.includes(i);cb.onchange=()=>{saved=cb.checked?[...new Set([...saved,i])]:saved.filter(x=>x!==i);update();};label.append(cb,document.createTextNode(item));gear.append(label);});update();
+ const resources=section('resources','Tài liệu');for(const r of t.resources){const row=el('p');row.append(link(r.title,r.url));resources.append(row);}resources.append(el('p','Các link nguồn từ kế hoạch trước, chưa kiểm tra lại nội dung. GPX cần tải và thử offline trước chuyến đi.','notice'));
+ const review=section('review','Review');review.append(el('p','Phase 2: Google sign-in, membership, vote, comment, proposal. Chưa có backend; không nhận feedback thật.','notice'));
+ const safety=section('safety','An toàn');safety.append(el('p','Không đi khi có dông. Dừng kiểm tra ở mỗi ngã rẽ. Không cắt ngang rừng nếu lệch track. Có phương án quay lui và không cố hoàn thành khi trời tối. Website không thay thế ứng dụng GPS offline.'));
+}
+function drawElevation(segments:TrackPoint[][]){
+ let min=Infinity,max=-Infinity,valid=0,total=0;
+ for(const seg of segments){for(let i=0;i<seg.length;i++){const p=seg[i];if(i)total+=distance(seg[i-1],p);if(p.ele!==null){valid++;min=Math.min(min,p.ele);max=Math.max(max,p.ele);}}}
+ if(valid<2)return null;
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 320 100');svg.setAttribute('role','img');svg.setAttribute('aria-label','Cao độ theo khoảng cách');let traveled=0;
+ for(const seg of segments){let d='';let started=false;for(let i=0;i<seg.length;i++){const p=seg[i];if(i)traveled+=distance(seg[i-1],p);const x=10+300*traveled/Math.max(1,total);if(p.ele===null){started=false;continue;}const y=90-80*(p.ele-min)/Math.max(1,max-min);d+=(started?'L':'M')+x+' '+y+' ';started=true;}
+ const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',d);path.setAttribute('fill','none');path.setAttribute('stroke','currentColor');path.setAttribute('stroke-width','2');svg.append(path);}
+ const wrap=el('div');wrap.append(el('small','Cao độ '+Math.round(min)+'–'+Math.round(max)+' m · '+(total/1000).toFixed(2)+' km'),svg);return wrap;
+}
+main().catch(e=>app.append(el('p',String(e),'notice')));
