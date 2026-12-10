@@ -6,6 +6,7 @@ import './design-system.css';
 import {mountReview} from './review';
 import {mountAppBar,mountTabs} from './app-shell';
 import {placeMarkers,mountPlaces} from './places-map';
+import {mountPlaceSuggestions} from './place-suggestions';
 import {mountWeather} from './weather';
 import {readPlan} from './plan-value';
 import {readCatalog,tripUrl,type CatalogEntry} from './trip-catalog';
@@ -86,7 +87,7 @@ async function main(){
  else row.append(el('small','Mốc ước tính · ưu tiên an toàn','review'));
  timeline.append(row);
  }
- const food=section('places','Địa điểm');mountPlaces(food,t);
+ const food=section('places','Địa điểm');const placeView=mountPlaces(food,t);mountPlaceSuggestions(food,t,placeView.map,(official,pending)=>{placeView.set([...t.places,...official,...pending]);pins.set([...t.places,...official]);});
  const weather=section('weather','Thời tiết');mountWeather(weather,t);
  const gear=section('gear','Checklist cá nhân');const key='trip-planner:'+t.id+':checklist';let saved:number[]=[];try{const x=JSON.parse(localStorage.getItem(key)||'[]');if(Array.isArray(x))saved=[...new Set(x.filter(i=>Number.isInteger(i)&&i>=0&&i<t.checklist.length))];}catch{}
  const checklistProgress=el('p');gear.append(checklistProgress);function update(){checklistProgress.textContent=saved.length+'/'+t.checklist.length+' đã chuẩn bị';try{localStorage.setItem(key,JSON.stringify(saved));}catch{checklistProgress.textContent+=' · không lưu được trên thiết bị';}}

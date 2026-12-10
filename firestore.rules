@@ -72,6 +72,34 @@ service cloud.firestore {
    allow delete: if false;
   }
   match /trips/{t} {
+   function validPlaceData(p) {
+    return str(p.name,150) && p.kind in ['food','parking','trail','meeting','other']
+     && p.note is string && p.note.size() <= 500 && str(p.mapsUrl,1500)
+     && p.mapsUrl.matches('https://(maps[.]app[.]goo[.]gl/|goo[.]gl/maps/|((www[.]|maps[.])?google[.]com([.]vn)?)/)[^ ]+')
+     && p.lat is number && p.lat >= -90 && p.lat <= 90 && p.lon is number && p.lon >= -180 && p.lon <= 180;
+   }
+   function samePlace(a,b) { return a.name == b.name && a.kind == b.kind && a.note == b.note && a.mapsUrl == b.mapsUrl && a.lat == b.lat && a.lon == b.lon; }
+   match /placeSuggestions/{id} {
+    allow read: if member(t);
+    allow create: if member(t) && tripResources(t) && fields(['name','kind','note','mapsUrl','lat','lon','authorId','status','createdAt'])
+     && validPlaceData(request.resource.data) && request.resource.data.authorId == request.auth.uid && request.resource.data.status == 'PENDING' && request.resource.data.createdAt == request.time;
+    allow update: if member(t) && tripResources(t) && resource.data.status == 'PENDING' && (
+     (resource.data.authorId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','kind','note','mapsUrl','lat','lon','updatedAt']) && validPlaceData(request.resource.data) && request.resource.data.updatedAt == request.time)
+     || (resource.data.authorId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','resolvedAt']) && request.resource.data.status == 'WITHDRAWN' && request.resource.data.resolvedAt == request.time)
+     || (owner(t) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','resolvedAt','resolvedBy']) && request.resource.data.resolvedAt == request.time && request.resource.data.resolvedBy == request.auth.uid
+      && (request.resource.data.status == 'REJECTED' || (request.resource.data.status == 'APPROVED' && !exists(/databases/$(database)/documents/trips/$(t)/approvedPlaces/$(id)) && samePlace(resource.data,getAfter(/databases/$(database)/documents/trips/$(t)/approvedPlaces/$(id)).data))))
+    );
+    allow delete: if false;
+   }
+   match /approvedPlaces/{id} {
+    allow read: if true;
+    allow create: if owner(t) && tripResources(t) && fields(['name','kind','note','mapsUrl','lat','lon']) && validPlaceData(request.resource.data)
+     && get(/databases/$(database)/documents/trips/$(t)/placeSuggestions/$(id)).data.status == 'PENDING'
+     && getAfter(/databases/$(database)/documents/trips/$(t)/placeSuggestions/$(id)).data.status == 'APPROVED'
+     && samePlace(request.resource.data,get(/databases/$(database)/documents/trips/$(t)/placeSuggestions/$(id)).data);
+    allow update, delete: if false;
+   }
+
    allow get: if signed();
    allow list, update, delete: if false;
    allow create: if creator() && t.matches('online-[a-z0-9-]{1,80}') && fields(['ownerId']) && request.resource.data.ownerId == request.auth.uid && getAfter(/databases/$(database)/documents/onlineTrips/$(t)).data.ownerId == request.auth.uid;
