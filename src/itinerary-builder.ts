@@ -1,4 +1,5 @@
 import {auth,db} from './firebase';
+import {canBuild} from './trip-lifecycle';
 import {onAuthStateChanged} from 'firebase/auth';
 import {collection,doc,onSnapshot,query,orderBy,limit,runTransaction} from 'firebase/firestore';
 export interface Activity {id:string;title:string;time:string;location:string;detail:string;reviewable:boolean;position:number}
@@ -38,6 +39,6 @@ export function mountItineraryBuilder(root:HTMLElement,tripId:string,ownerId:str
  const id=selected;save.disabled=true;try{if(!id&&items.length>=100)throw Error('Tối đa 100 hoạt động trên giao diện.');const ref=id?doc(itemsRef,id):doc(itemsRef);
  await runTransaction(db,async tx=>{const s=await tx.get(ref);if(id){if(!s.exists())throw Error('Hoạt động không còn tồn tại');tx.update(ref,value);}else{if(s.exists())throw Error('Trùng ID');const position=Math.max(-1,...items.map(x=>x.position))+1;tx.set(ref,{...value,position});}});reset();feedback.textContent='Đã lưu hoạt động.';
  }catch(err){feedback.textContent=String(err);}finally{save.disabled=false;}};
- onAuthStateChanged(auth,()=>{reset();draw();});onSnapshot(tripRef,s=>{active=s.data()?.state==='ACTIVE';draw();},e=>{active=false;draw();feedback.textContent=String(e);});
+ onAuthStateChanged(auth,()=>{reset();draw();});onSnapshot(tripRef,s=>{active=canBuild(s.data()?.state);draw();},e=>{active=false;draw();feedback.textContent=String(e);});
  onSnapshot(query(itemsRef,orderBy('position'),limit(100)),q=>{items=sortedActivities(q.docs.map(d=>({id:d.id,...d.data()} as Activity)));loaded=true;for(const [id,off] of sectionOff)if(!items.some(x=>x.id===id)){off();sectionOff.delete(id);initialized.delete(id);}for(const item of items)if(!sectionOff.has(item.id))sectionOff.set(item.id,onSnapshot(doc(db,'trips',tripId,'sections',item.id),s=>{if(s.exists())initialized.add(item.id);else initialized.delete(item.id);draw();}));draw();onItems(items);},e=>{loaded=false;draw();feedback.textContent=String(e);});
 }
