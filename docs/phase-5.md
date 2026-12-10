@@ -69,3 +69,6 @@ Group workspace secondary tabs preserve existing authenticated listeners and act
 
 ## RC5 review feedback batch
 Default map tab, sourced proposed shuttle, location cards and marker interaction, dynamic hourly Open-Meteo forecast for bundled trip with cache, documents last, offline export in itinerary, legacy day hash redirect. Unverified restaurants remain search links rather than invented pins. Parking markers are GPX endpoints, not confirmed parking sites. Shuttle times are estimates; no road routing line or verified ETA. Online trip weather requires a future explicit geographic coordinate; do not use placeholder [0,0]. Existing review revisions retained; revision 1 uses updated manifest baseline. No rules changes. Manual UAT pending.
+
+## RC6 review round 3
+Weather charts share hourly data; category filters and offset overlapping markers; Google Maps explicit coordinates or manual pin; authenticated location suggestions with pending member-only data and atomic organizer approval into public collection without author ID. Legacy bundled trip UI only, rules reusable for online trips. Short URLs not resolved automatically. Unverified restaurant coordinates remain unpinned. Approved places immutable in this release. Rules must be published before merge. Real-account UAT pending.
