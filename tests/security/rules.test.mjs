@@ -5,14 +5,16 @@ import fs from 'node:fs';
 let env; const trip='trips/demo',sec=trip+'/sections/departure';
 const google={firebase:{sign_in_provider:'google.com'}};
 const db=id=>env.authenticatedContext(id,google).firestore();
-let seq=0;async function ballot(d,uid,revision,optionId='agree',proposalVersion=0){const ref=doc(d,sec+'/votes/'+uid),prev=(await getDoc(ref)).data(),eventId='event'+(++seq);const b=writeBatch(d);b.set(ref,{revision,optionId,proposalVersion,eventId,updatedAt:serverTimestamp()});b.set(doc(d,sec+'/voteEvents/'+eventId),{uid,revision,optionId,proposalVersion,previousOption:prev?.optionId??'',previousRevision:prev?.revision??0,previousVersion:prev?.proposalVersion??0,createdAt:serverTimestamp()});return b.commit();}
+let seq=0;async function membership(d,uid,kind){const id='membership'+(++seq),b=writeBatch(d);b.set(doc(d,trip+'/membershipEvents/'+id),{uid,kind,createdAt:serverTimestamp()});b.set(doc(d,trip+'/members/'+uid),kind==='JOINED'?{role:'MEMBER',membershipEventId:id,joinedAt:serverTimestamp()}:{role:'REVOKED',membershipEventId:id});return b.commit();}
+async function statusChange(d,status){const id='status'+(++seq),b=writeBatch(d);b.set(doc(d,sec+'/statusEvents/'+id),{uid:'owner',status,createdAt:serverTimestamp()});b.update(doc(d,sec),{status,statusEventId:id});return b.commit();}
+async function ballot(d,uid,revision,optionId='agree',proposalVersion=0){const ref=doc(d,sec+'/votes/'+uid),prev=(await getDoc(ref)).data(),eventId='event'+(++seq);const b=writeBatch(d);b.set(ref,{revision,optionId,proposalVersion,eventId,updatedAt:serverTimestamp()});b.set(doc(d,sec+'/voteEvents/'+eventId),{uid,revision,optionId,proposalVersion,previousOption:prev?.optionId??'',previousRevision:prev?.revision??0,previousVersion:prev?.proposalVersion??0,createdAt:serverTimestamp()});return b.commit();}
 before(async()=>{env=await initializeTestEnvironment({projectId:'demo-trip-planner',firestore:{rules:fs.readFileSync('firestore.rules','utf8')}});await env.withSecurityRulesDisabled(async ctx=>{const d=ctx.firestore();await setDoc(doc(d,trip),{ownerId:'owner'});await setDoc(doc(d,trip+'/members/member'),{role:'MEMBER'});await setDoc(doc(d,sec),{title:'Departure',value:'06:00',revision:1,status:'OPEN'});});});
 after(async()=>{await env?.cleanup();});
-test('public section only, membership cannot be self assigned',async()=>{const guest=env.unauthenticatedContext().firestore();await assertSucceeds(getDoc(doc(guest,sec)));await assertFails(getDoc(doc(guest,trip)));await assertFails(setDoc(doc(db('outsider'),trip+'/members/outsider'),{role:'MEMBER'}));await assertSucceeds(setDoc(doc(db('outsider'),trip+'/requests/outsider'),{displayName:'Guest',createdAt:serverTimestamp()}));await assertSucceeds(setDoc(doc(db('owner'),trip+'/members/outsider'),{role:'MEMBER'}));});
-test('vote identity, revision, locked state',async()=>{const d=db('member');const vote={revision:1,optionId:'agree',updatedAt:serverTimestamp()};await assertSucceeds(ballot(d,'member',1));await assertFails(setDoc(doc(d,sec+'/votes/owner'),vote));await assertFails(setDoc(doc(d,sec+'/votes/member'),{...vote,revision:2}));await assertFails(updateDoc(doc(d,sec),{status:'LOCKED'}));await assertSucceeds(updateDoc(doc(db('owner'),sec),{status:'LOCKED'}));await assertFails(setDoc(doc(d,sec+'/votes/member'),vote));await assertSucceeds(updateDoc(doc(db('owner'),sec),{status:'OPEN'}));await assertFails(ballot(d,'member',1,'neutral'));await assertFails(ballot(d,'member',1,'missing',1));});
+test('public section only, membership cannot be self assigned',async()=>{const guest=env.unauthenticatedContext().firestore();await assertSucceeds(getDoc(doc(guest,sec)));await assertFails(getDoc(doc(guest,trip)));await assertFails(setDoc(doc(db('outsider'),trip+'/members/outsider'),{role:'MEMBER'}));await assertSucceeds(setDoc(doc(db('outsider'),trip+'/requests/outsider'),{displayName:'Guest',createdAt:serverTimestamp()}));await assertFails(setDoc(doc(db('owner'),trip+'/members/outsider'),{role:'MEMBER'}));await assertSucceeds(membership(db('owner'),'outsider','JOINED'));});
+test('vote identity, revision, locked state',async()=>{const d=db('member');const vote={revision:1,optionId:'agree',updatedAt:serverTimestamp()};await assertSucceeds(ballot(d,'member',1));await assertFails(setDoc(doc(d,sec+'/votes/owner'),vote));await assertFails(setDoc(doc(d,sec+'/votes/member'),{...vote,revision:2}));await assertFails(updateDoc(doc(d,sec),{status:'LOCKED'}));await assertSucceeds(statusChange(db('owner'),'LOCKED'));await assertFails(setDoc(doc(d,sec+'/votes/member'),vote));await assertSucceeds(statusChange(db('owner'),'OPEN'));await assertFails(ballot(d,'member',1,'neutral'));await assertFails(ballot(d,'member',1,'missing',1));});
 test('private feedback and atomic proposal resolution',async()=>{const d=db('member'),o=db('owner'),p=sec+'/proposals/p1';await assertSucceeds(setDoc(doc(d,p),{authorId:'member',baseRevision:1,proposedValue:'05:30',reason:'Earlier',status:'PENDING',createdAt:serverTimestamp()}));await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(),p)));await assertFails(updateDoc(doc(d,p),{status:'ACCEPTED'}));await assertFails(updateDoc(doc(o,p),{status:'ACCEPTED',resolvedAt:serverTimestamp(),resolvedBy:'owner'}));const batch=writeBatch(o);batch.update(doc(o,p),{status:'ACCEPTED',resolvedAt:serverTimestamp(),resolvedBy:'owner'});batch.update(doc(o,sec),{value:'05:30',revision:2,status:'OPEN',acceptedProposalId:'p1'});await assertSucceeds(batch.commit());await assertFails(setDoc(doc(d,sec+'/votes/member'),{revision:1,optionId:'agree',updatedAt:serverTimestamp()}));});
 
-test('organizer can revoke membership; revoked member loses feedback access',async()=>{const o=db('owner'),m=db('outsider');await assertSucceeds(getDocs(collection(m,sec+'/proposals')));await assertSucceeds(getDocs(collection(m,trip+'/members')));await assertFails(deleteDoc(doc(m,trip+'/members/member')));await assertSucceeds(getDocs(collection(o,trip+'/members')));await assertSucceeds(deleteDoc(doc(o,trip+'/members/outsider')));await assertFails(getDocs(collection(m,sec+'/proposals')));await assertFails(setDoc(doc(m,sec+'/votes/outsider'),{revision:2,optionId:'agree',updatedAt:serverTimestamp()}));});
+test('organizer can revoke membership; revoked member loses feedback access',async()=>{const o=db('owner'),m=db('outsider');await assertSucceeds(getDocs(collection(m,sec+'/proposals')));await assertSucceeds(getDocs(collection(m,trip+'/members')));await assertFails(deleteDoc(doc(m,trip+'/members/member')));await assertSucceeds(getDocs(collection(o,trip+'/members')));await assertFails(deleteDoc(doc(o,trip+'/members/outsider')));await assertSucceeds(membership(o,'outsider','REVOKED'));await assertFails(getDocs(collection(m,sec+'/proposals')));await assertFails(setDoc(doc(m,sec+'/votes/outsider'),{revision:2,optionId:'agree',updatedAt:serverTimestamp()}));});
 
 test('Google profile belongs to active member; guest cannot read directory',async()=>{
  const m=env.authenticatedContext('member',{...google,name:'Member A',picture:'https://lh3.googleusercontent.com/a/test'}).firestore();
@@ -34,7 +36,7 @@ test('self leave requires immutable matching event in atomic batch; can reapply'
  await assertSucceeds(getDoc(doc(o,event)));
  await assertFails(deleteDoc(doc(o,event)));
  await assertSucceeds(setDoc(doc(m,trip+'/requests/member'),{displayName:'Member A',createdAt:serverTimestamp()}));
- await assertSucceeds(setDoc(doc(o,membership),{role:'MEMBER'}));
+ const join=writeBatch(o);join.set(doc(o,trip+'/membershipEvents/rejoin'),{uid:'member',kind:'JOINED',createdAt:serverTimestamp()});join.set(doc(o,membership),{role:'MEMBER',membershipEventId:'rejoin',joinedAt:serverTimestamp()});await assertSucceeds(join.commit());
  await assertSucceeds(getDoc(doc(m,event)));
 });
 
@@ -55,9 +57,9 @@ test('proposal editing preserves support for reason-only changes, invalidates ol
  await assertFails(deleteDoc(doc(m,p+'/edits/content')));
  await assertFails(getDocs(collection(env.unauthenticatedContext().firestore(),p+'/edits')));
  await assertSucceeds(getDocs(collection(o,p+'/edits')));
- await assertSucceeds(updateDoc(doc(o,sec),{status:'LOCKED'}));
+ await assertSucceeds(statusChange(o,'LOCKED'));
  await assertFails(edit(m,'member','06:45','',3,'locked'));
- await assertSucceeds(updateDoc(doc(o,sec),{status:'OPEN'}));
+ await assertSucceeds(statusChange(o,'OPEN'));
 });
 
 test('complete multi-account decision flow: atomic proposal and ballot, private audit, locked accept, withdrawal',async()=>{
@@ -73,9 +75,11 @@ test('complete multi-account decision flow: atomic proposal and ballot, private 
  await assertFails(getDocs(collection(guest,sec+'/votes')));
  await assertFails(getDocs(collection(m,sec+'/voteEvents')));
  await assertSucceeds(getDoc(doc(o,sec+'/voteEvents/'+eventId)));
- await assertSucceeds(updateDoc(doc(o,sec),{status:'LOCKED'}));
+ await assertSucceeds(statusChange(o,'LOCKED'));
  const accept=()=>{const b=writeBatch(o);b.update(doc(o,p),{status:'ACCEPTED',resolvedAt:serverTimestamp(),resolvedBy:'owner'});b.update(doc(o,sec),{value:'06:40',revision:3,status:'OPEN',acceptedProposalId:'flow'});return b.commit();};
- await assertFails(accept());await assertFails(ballot(m,'member',2));await assertSucceeds(updateDoc(doc(o,sec),{status:'OPEN'}));
- await assertSucceeds(updateDoc(doc(m,p),{status:'WITHDRAWN'}));await assertFails(ballot(o,'owner',2,'flow',1));await assertFails(accept());
+ await assertFails(accept());await assertFails(ballot(m,'member',2));await assertSucceeds(statusChange(o,'OPEN'));
+ await assertSucceeds(updateDoc(doc(m,p),{status:'WITHDRAWN',withdrawnAt:serverTimestamp()}));await assertFails(ballot(o,'owner',2,'flow',1));await assertFails(accept());
  await assertSucceeds(ballot(m,'member',2));await assertSucceeds(ballot(o,'owner',2));
 });
+
+test('new activity events require atomic writes and are immutable',async()=>{const o=db('owner'),m=db('member');await assertFails(updateDoc(doc(o,sec),{status:'LOCKED'}));await assertFails(setDoc(doc(o,sec+'/statusEvents/forged'),{uid:'owner',status:'LOCKED',createdAt:serverTimestamp()}));await assertSucceeds(statusChange(o,'LOCKED'));await assertSucceeds(getDocs(collection(m,sec+'/statusEvents')));await assertSucceeds(statusChange(o,'OPEN'));await assertFails(setDoc(doc(o,trip+'/membershipEvents/forged'),{uid:'member',kind:'JOINED',createdAt:serverTimestamp()}));await assertSucceeds(getDocs(collection(m,trip+'/membershipEvents')));});
