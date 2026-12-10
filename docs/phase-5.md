@@ -39,3 +39,6 @@ Public compact day view, live accepted plan fields, verification labels based on
 
 ## Multi-trip catalog (v0.6.0)
 Public catalog at ?view=trips with active/archive filters; direct ?trip=ID links and default original trip remain compatible. Catalog and manifests are repository-managed, not editable in production UI. To add a trip, add public/trips/<id>/manifest.json and catalog entry, include only authorized assets, run CI, deploy; initialize Firestore trips/<id> ownerId and review sections for collaboration. Archive is a catalog label only, does not lock or delete data. Existing Tóc Tiên trip remains ACTIVE. No rules change. Manual UAT deferred.
+
+## Online trip drafts (v0.6.1)
+Public Firestore onlineTrips metadata, creator restricted to owner of original trip (no unrestricted public account creation), atomic owner record, catalog merges static and online records, owner can edit metadata and archive/restore online trips. Online trip metadata includes public owner UID; never put sensitive details in descriptions. Online catalog currently reads up to 100 online trips. New trips do not yet have itinerary/GPX/collaboration UI; original static trips unchanged. Requires rules publish after CI, before merge. Manual UAT deferred.
