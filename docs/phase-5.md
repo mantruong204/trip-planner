@@ -30,3 +30,6 @@ New atomic immutable membership events for approvals and revocations; status eve
 
 ## Decision overview (v0.5.7)
 Member/organizer overview reuses existing section, membership, proposal and ballot subscriptions. Shows locked count, personal participation, per-activity vote totals and filters for outstanding decisions. No automatic acceptance and no new permissions. No manual UAT yet. This is an additional usability feature selected during autonomous development.
+
+## Proposal comparison (v0.5.8)
+Compare one current-revision pending proposal against the current plan, with changed fields and live valid vote counts. Read-only comparison uses existing member permissions and subscriptions. No new rules. Manual UAT deferred.
