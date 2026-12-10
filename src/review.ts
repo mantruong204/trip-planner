@@ -1,6 +1,6 @@
 import {auth,db,google} from './firebase';
 import {onAuthStateChanged,signInWithPopup,signOut,getIdTokenResult} from 'firebase/auth';
-import {doc,collection,onSnapshot,setDoc,addDoc,updateDoc,deleteDoc,serverTimestamp,query,limit,writeBatch,runTransaction,orderBy} from 'firebase/firestore';
+import {doc,collection,onSnapshot,setDoc,addDoc,updateDoc,deleteDoc,serverTimestamp,query,limit,writeBatch,runTransaction,orderBy,getDocs} from 'firebase/firestore';
 import type {Unsubscribe,DocumentData} from 'firebase/firestore';
 import type {Trip} from './types';
 import {readPlan,encodePlan,formatPlan} from './plan-value';
@@ -15,7 +15,7 @@ export function mountReview(root:HTMLElement,trip:Trip,slots:Map<string,HTMLElem
  function gate(message:string){for(const slot of slots.values()){slot.replaceChildren();const a=el('a',message) as HTMLAnchorElement;a.href='#review';slot.append(a);}}
  gate('Đăng nhập để đồng ý hoặc góp ý');
  const report=(err:unknown)=>{status.textContent='Không thực hiện được: '+(err instanceof Error?err.message:String(err));};
- function action(parent:HTMLElement,label:string,fn:()=>Promise<unknown>,feedback:HTMLElement=status){const b=el('button',label) as HTMLButtonElement;b.type='button';b.onclick=async()=>{b.disabled=true;feedback.textContent='';try{await fn();feedback.textContent='Đã lưu.';}catch(e){feedback.textContent='Không thực hiện được: '+(e instanceof Error?e.message:String(e));}finally{b.disabled=false;}};parent.append(b);return b;}
+ function action(parent:HTMLElement,label:string,fn:()=>Promise<unknown>,feedback:HTMLElement=status){const b=el('button',label) as HTMLButtonElement;b.type='button';b.onclick=async()=>{b.disabled=true;feedback.textContent='';try{const result=await fn();feedback.textContent=result===false?'Đã hủy.':'Đã lưu.';}catch(e){feedback.textContent='Không thực hiện được: '+(e instanceof Error?e.message:String(e));}finally{b.disabled=false;}};parent.append(b);return b;}
  function stop(){for(const off of subscriptions)off();subscriptions=[];}
  onAuthStateChanged(auth,user=>{
   stop();const epoch=++generation;account.replaceChildren();access.replaceChildren();content.replaceChildren();status.textContent='';
@@ -136,13 +136,38 @@ export function mountReview(root:HTMLElement,trip:Trip,slots:Map<string,HTMLElem
      function showProposals(){
       proposalControls.clear();proposals.replaceChildren(el('h4','Các phương án đề xuất'));
       if(!proposalDocs.length)proposals.append(el('small','Chưa có đề xuất.'));
-      for(const d of proposalDocs){const x=d.data();const entry=doc(ref,'proposals',d.id),card=el('div');card.className='proposal-card';card.append(profileFor(x.authorId),el('p',formatPlan(item,x.proposedValue,x.baseRevision+1)));if(x.reason)card.append(el('small',String(x.reason)));card.append(el('small',x.status==='PENDING'&&x.baseRevision!==s.revision?'Đã lỗi thời':String(x.status)));
+      for(const d of proposalDocs){const x=d.data();const entry=doc(ref,'proposals',d.id),card=el('div');card.className='proposal-card';card.append(profileFor(x.authorId),el('p',formatPlan(item,x.proposedValue,x.baseRevision+1)));if(x.reason)card.append(el('small',String(x.reason)));card.append(el('small',(x.status==='PENDING'&&x.baseRevision!==s.revision?'Đã lỗi thời':String(x.status))+' · Phiên bản '+(x.version??1)));
        if(x.status==='PENDING'&&x.baseRevision===s.revision&&s.status==='OPEN'){
         const support=doAction(card,'Ủng hộ',()=>cast(d.id,x.version??1));support.setAttribute('aria-pressed','false');proposalControls.set(d.id,support);
-        if(x.authorId===user!.uid)doAction(card,'Rút đề xuất',()=>updateDoc(entry,{status:'WITHDRAWN'}));
+        if(x.authorId===user!.uid){
+         const editor=document.createElement('details');editor.className='proposal-editor';editor.append(el('summary','Sửa đề xuất'));
+         const original=readPlan(item,x.proposedValue,x.baseRevision+1);
+         const time=document.createElement('input');time.value=original.time;time.setAttribute('aria-label','Sửa thời điểm');time.maxLength=11;
+         const place=document.createElement('input');place.value=original.place;place.setAttribute('aria-label','Sửa địa điểm');place.maxLength=200;
+         const detail=document.createElement('textarea');detail.value=original.detail;detail.setAttribute('aria-label','Sửa nội dung');detail.maxLength=300;
+         const reason=document.createElement('textarea');reason.value=String(x.reason||'');reason.setAttribute('aria-label','Sửa lý do');reason.maxLength=2000;
+         for(const [label,input] of [['Thời điểm',time],['Địa điểm',place],['Nội dung',detail],['Lý do (tùy chọn)',reason]] as const){const field=el('label',label);field.append(input);editor.append(field);}
+         editor.append(el('small','Đổi thời điểm, địa điểm hoặc nội dung sẽ yêu cầu mọi người biểu quyết lại. Chỉ sửa lý do sẽ giữ nguyên vote.'));
+         doAction(editor,'Lưu chỉnh sửa',async()=>{
+          const next={time:time.value.trim(),place:place.value.trim(),detail:detail.value.trim()};
+          const changed=JSON.stringify(next)!==JSON.stringify(original);
+          const value=changed?encodePlan(next):String(x.proposedValue),why=reason.value.trim();
+          if(!changed&&why===String(x.reason||''))throw Error('Chưa có thay đổi');
+          if(changed&&!window.confirm('Lưu phương án mới? Các vote cho phiên bản trước sẽ không còn được tính.'))return false;
+          await runTransaction(db,async tx=>{
+           const current=(await tx.get(entry)).data();
+           if(!current||current.status!=='PENDING'||current.baseRevision!==s.revision||current.proposedValue!==x.proposedValue||current.reason!==x.reason||(current.version??1)!==(x.version??1))throw Error('Đề xuất đã thay đổi; mở lại để chỉnh sửa');
+           const event=doc(collection(entry,'edits'));const version=(current.version??1)+(changed?1:0);
+           tx.set(event,{authorId:user!.uid,createdAt:serverTimestamp(),previousValue:current.proposedValue,previousReason:current.reason,previousVersion:current.version??1,value,reason:why,version});
+           tx.update(entry,{proposedValue:value,reason:why,version,editId:event.id});
+          });
+         });card.append(editor);
+         doAction(card,'Rút đề xuất',()=>updateDoc(entry,{status:'WITHDRAWN'}));
+        }
         if(organizer)doAction(card,'Accept',async()=>{if(!window.confirm('Chấp nhận đề xuất và cập nhật kế hoạch công khai?'))return;await runTransaction(db,async tx=>{const current=await tx.get(ref),proposal=await tx.get(entry);const a=current.data(),b=proposal.data();if(!a||!b||a.status!=='OPEN'||b.status!=='PENDING'||a.revision!==b.baseRevision)throw Error('Đề xuất đã lỗi thời');tx.update(entry,{status:'ACCEPTED',resolvedAt:serverTimestamp(),resolvedBy:user!.uid});tx.update(ref,{value:b.proposedValue,revision:a.revision+1,status:'OPEN',acceptedProposalId:d.id});});});
        }
        if(organizer&&x.status==='PENDING')doAction(card,'Reject',()=>updateDoc(entry,{status:'REJECTED',resolvedAt:serverTimestamp(),resolvedBy:user!.uid}));
+       if(x.editId){const edits=document.createElement('details');edits.append(el('summary','Lịch sử chỉnh sửa'));const body=el('div');edits.append(body);edits.addEventListener('toggle',async()=>{if(!edits.open)return;body.replaceChildren(el('small','Đang tải…'));try{const q=await getDocs(query(collection(entry,'edits'),orderBy('createdAt','desc'),limit(100)));body.replaceChildren();for(const e of q.docs){const h=e.data();body.append(el('p','v'+h.previousVersion+' → v'+h.version+' · '+(h.createdAt?.toDate?.().toLocaleString('vi-VN',{timeZone:trip.timezone})||'Đang đồng bộ')),el('small','Trước: '+formatPlan(item,h.previousValue,x.baseRevision+1)+(h.previousReason?' · '+h.previousReason:'')),el('small','Sau: '+formatPlan(item,h.value,x.baseRevision+1)+(h.reason?' · '+h.reason:'')));}if(q.size===100)body.append(el('small','Hiển thị tối đa 100 lần chỉnh sửa gần nhất.'));}catch(err){body.replaceChildren(el('p','Không tải được lịch sử.'));report(err);}});card.append(edits);}
        proposals.append(card);
       }
      }

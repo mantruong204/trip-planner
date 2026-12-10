@@ -56,6 +56,7 @@ service cloud.firestore {
     allow update: if owner(t) && (
       (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status in ['OPEN','LOCKED'])
       || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['value','revision','status','acceptedProposalId'])
+       && resource.data.status == 'OPEN'
        && request.resource.data.revision == resource.data.revision + 1
        && request.resource.data.status == 'OPEN'
        && str(request.resource.data.value,500)
@@ -97,11 +98,26 @@ service cloud.firestore {
      allow read: if member(t);
      allow create, update, delete: if false;
     }
+    function editEventMatches(id, old, next) {
+     let event = getAfter(/databases/$(database)/documents/trips/$(t)/sections/$(s)/proposals/$(id)/edits/$(next.editId)).data;
+     return event.authorId == request.auth.uid && event.createdAt == request.time
+      && event.previousValue == old.proposedValue && event.previousReason == old.reason
+      && event.previousVersion == old.get('version',1)
+      && event.value == next.proposedValue && event.reason == next.reason && event.version == next.version;
+    }
     match /proposals/{id} {
      allow read: if member(t);
      allow create: if member(t) && fields(['authorId','baseRevision','proposedValue','reason','status','createdAt']) && request.resource.data.authorId == request.auth.uid && active(t,s,request.resource.data.baseRevision) && str(request.resource.data.proposedValue,500) && request.resource.data.reason is string && request.resource.data.reason.size() <= 2000 && request.resource.data.status == 'PENDING' && request.resource.data.createdAt == request.time;
      allow update: if resource.data.status == 'PENDING' && (
       (member(t) && resource.data.authorId == request.auth.uid && active(t,s,resource.data.baseRevision) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status == 'WITHDRAWN')
+      || (member(t) && resource.data.authorId == request.auth.uid && active(t,s,resource.data.baseRevision)
+       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['proposedValue','reason','version','editId'])
+       && str(request.resource.data.proposedValue,500) && request.resource.data.reason is string && request.resource.data.reason.size() <= 2000
+       && (request.resource.data.proposedValue != resource.data.proposedValue || request.resource.data.reason != resource.data.reason)
+       && request.resource.data.version is int && request.resource.data.version == resource.data.get('version',1) + (request.resource.data.proposedValue == resource.data.proposedValue ? 0 : 1)
+       && str(request.resource.data.editId,150)
+       && !exists(/databases/$(database)/documents/trips/$(t)/sections/$(s)/proposals/$(id)/edits/$(request.resource.data.editId))
+       && editEventMatches(id,resource.data,request.resource.data))
       || (owner(t) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','resolvedAt','resolvedBy']) && request.resource.data.resolvedAt == request.time && request.resource.data.resolvedBy == request.auth.uid &&
        (request.resource.data.status == 'REJECTED' ||
         (request.resource.data.status == 'ACCEPTED'
@@ -111,6 +127,14 @@ service cloud.firestore {
          && getAfter(/databases/$(database)/documents/trips/$(t)/sections/$(s)).data.value == resource.data.proposedValue)))
      );
      allow delete: if false;
+     match /edits/{eventId} {
+      allow read: if member(t);
+      allow create: if member(t) && fields(['authorId','createdAt','previousValue','previousReason','previousVersion','value','reason','version'])
+       && request.resource.data.authorId == request.auth.uid && request.resource.data.createdAt == request.time
+       && getAfter(/databases/$(database)/documents/trips/$(t)/sections/$(s)/proposals/$(id)).data.editId == eventId
+       && get(/databases/$(database)/documents/trips/$(t)/sections/$(s)/proposals/$(id)).data.get('editId','') != eventId;
+      allow update, delete: if false;
+     }
     }
    }
   }

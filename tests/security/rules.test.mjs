@@ -39,3 +39,23 @@ test('self leave requires immutable matching event in atomic batch; can reapply'
 });
 
 test('one ballot across proposals, audit is immutable and owner-only',async()=>{const m=db('member'),o=db('owner');const p=sec+'/proposals/p2';await assertSucceeds(setDoc(doc(m,p),{authorId:'member',baseRevision:2,proposedValue:'06:15',reason:'',status:'PENDING',createdAt:serverTimestamp()}));await assertSucceeds(ballot(m,'member',2,'p2',1));await assertSucceeds(ballot(m,'member',2));await assertFails(deleteDoc(doc(m,sec+'/votes/member')));await assertFails(getDocs(collection(m,sec+'/voteEvents')));const audit=await assertSucceeds(getDocs(collection(o,sec+'/voteEvents')));await assertFails(deleteDoc(audit.docs[0].ref));await assertFails(ballot(m,'member',2,'p2',2));await assertFails(setDoc(doc(m,sec+'/comments/new'),{authorId:'member',revision:2,body:'old',createdAt:serverTimestamp()}));});
+
+test('proposal editing preserves support for reason-only changes, invalidates old version after content edit',async()=>{
+ const m=db('member'),o=db('owner'),p=sec+'/proposals/p2',ref=doc(m,p);
+ async function edit(d,uid,value,reason,version,id){const prior=(await getDoc(doc(d,p))).data();const b=writeBatch(d);b.update(doc(d,p),{proposedValue:value,reason,version,editId:id});b.set(doc(d,p+'/edits/'+id),{authorId:uid,createdAt:serverTimestamp(),previousValue:prior.proposedValue,previousReason:prior.reason,previousVersion:prior.version??1,value,reason,version});return b.commit();}
+ await assertSucceeds(ballot(m,'member',2,'p2',1));
+ await assertFails(updateDoc(ref,{proposedValue:'06:30'}));
+ await assertFails(edit(o,'owner','06:30','',2,'foreign'));
+ await assertFails(edit(m,'member','06:30','',1,'noBump'));
+ await assertSucceeds(edit(m,'member','06:15','New reason',1,'reason'));
+ await assertSucceeds(ballot(o,'owner',2,'p2',1));
+ await assertSucceeds(edit(m,'member','06:30','New reason',2,'content'));
+ await assertFails(ballot(o,'owner',2,'p2',1));
+ await assertSucceeds(ballot(o,'owner',2,'p2',2));
+ await assertFails(deleteDoc(doc(m,p+'/edits/content')));
+ await assertFails(getDocs(collection(env.unauthenticatedContext().firestore(),p+'/edits')));
+ await assertSucceeds(getDocs(collection(o,p+'/edits')));
+ await assertSucceeds(updateDoc(doc(o,sec),{status:'LOCKED'}));
+ await assertFails(edit(m,'member','06:45','',3,'locked'));
+ await assertSucceeds(updateDoc(doc(o,sec),{status:'OPEN'}));
+});
