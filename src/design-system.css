@@ -27,3 +27,25 @@ textarea{resize:vertical}input:disabled,textarea:disabled,select:disabled{backgr
 .notice{border:1px solid #e8d8b6;background:#fff8e9;color:#684c15;border-radius:var(--ui-radius-sm)}
 @media(max-width:600px){main>section,#itinerary{padding:var(--ui-space-3)}main>section>h2{font-size:20px}.online-trip-form{padding:var(--ui-space-3)}input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea,select{font-size:16px}.workspace-tabs button{padding:10px 12px;font-size:13px}.app-account .account-login{font-size:12px;padding:8px 10px}}
 @media(prefers-reduced-motion:reduce){button,.ui-button{transition:none}}
+
+/* RC4: secondary navigation, accessible density, responsive workspace. */
+.app-bar{position:sticky;top:0;background:var(--ui-bg);z-index:1100;min-height:64px}
+.workspace-tabs{top:64px;scroll-padding-inline:8px}
+section,.itinerary-card,.builder-activity{scroll-margin-top:132px}
+.group-tabs,.resource-tabs{display:flex;gap:6px;flex-wrap:wrap;padding:4px 0 12px;border-bottom:1px solid var(--ui-border);margin-bottom:8px}
+.group-tabs button,.resource-tabs button{border:1px solid transparent;background:transparent;color:var(--ui-muted);border-radius:8px;margin:0;font-size:13px}
+.group-tabs button[aria-selected=true],.resource-tabs button[aria-pressed=true]{background:var(--ui-primary-soft);color:var(--ui-primary);border-color:#b7d3bf}
+.review-content>article{padding:16px;background:#fff;border:1px solid var(--ui-border);border-radius:12px}
+.review-content>article h3{margin:0 0 12px}
+.review-content .organizer-dashboard{background:var(--ui-subtle)}
+.overview-heading a{white-space:nowrap;font-size:13px}
+.read-only-note{background:var(--ui-subtle);border-left:3px solid var(--ui-primary);padding:12px;border-radius:8px}
+#itinerary .itinerary-card,.builder-activity{overflow-wrap:anywhere}
+.inline-review .consensus{flex-basis:100%;min-width:0}
+.inline-review .inline-meta{margin-left:auto}
+.inline-review .proposal-card>p{white-space:pre-wrap}
+#gear .resource-group>h3{margin:0}
+@media(min-width:960px){.review-content>article{padding:24px}.review-content .overview-row{padding:14px 0}.trip-catalog-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}.online-trip-form{max-width:720px}}
+@media(max-width:600px){.app-bar{min-height:58px}.workspace-tabs{top:58px}.group-tabs,.resource-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}.group-tabs button,.resource-tabs button{flex:none;white-space:nowrap;padding:8px 12px}.review-content>article{padding:12px}.review-content .member-row{align-items:center}.overview-heading{align-items:flex-start}.overview-heading a{margin-left:auto}.inline-review .inline-meta{margin-left:0}.account-popover{max-width:calc(100vw - 24px)}.app-brand{gap:6px}.hero h1{overflow-wrap:anywhere}section,.itinerary-card,.builder-activity{scroll-margin-top:118px}}
+@media(max-width:360px){.app-brand{font-size:14px}.brand-mark{width:26px;height:26px}.app-account .account-login{padding:7px 8px}.hero{padding:14px}}
+@media print{.group-tabs,.resource-tabs{display:none!important}}
