@@ -23,16 +23,36 @@ service cloud.firestore {
     allow create, update: if signed() && request.auth.uid == uid && exists(/databases/$(database)/documents/trips/$(t)) && !member(t) && fields(['displayName','createdAt']) && str(request.resource.data.displayName,100) && request.resource.data.createdAt == request.time;
     allow delete: if owner(t);
    }
+   function membershipEvent(uid,kind,eventId) {
+    let event = getAfter(/databases/$(database)/documents/trips/$(t)/membershipEvents/$(eventId)).data;
+    return str(eventId,150) && !exists(/databases/$(database)/documents/trips/$(t)/membershipEvents/$(eventId))
+     && event.uid == uid && event.kind == kind && event.createdAt == request.time;
+   }
+   match /membershipEvents/{id} {
+    allow read: if member(t);
+    allow create: if owner(t) && fields(['uid','kind','createdAt']) && str(request.resource.data.uid,150)
+     && request.resource.data.createdAt == request.time
+     && getAfter(/databases/$(database)/documents/trips/$(t)/members/$(request.resource.data.uid)).data.membershipEventId == id
+     && ((request.resource.data.kind == 'JOINED' && getAfter(/databases/$(database)/documents/trips/$(t)/members/$(request.resource.data.uid)).data.role == 'MEMBER'
+       && (!exists(/databases/$(database)/documents/trips/$(t)/members/$(request.resource.data.uid)) || get(/databases/$(database)/documents/trips/$(t)/members/$(request.resource.data.uid)).data.role != 'MEMBER'))
+      || (request.resource.data.kind == 'REVOKED' && get(/databases/$(database)/documents/trips/$(t)/members/$(request.resource.data.uid)).data.role == 'MEMBER'
+       && getAfter(/databases/$(database)/documents/trips/$(t)/members/$(request.resource.data.uid)).data.role == 'REVOKED'));
+    allow update, delete: if false;
+   }
    match /members/{uid} {
     allow get: if owner(t) || (signed() && request.auth.uid == uid);
     allow list: if member(t);
-    allow create, update: if owner(t) && fields(['role']) && request.resource.data.role == 'MEMBER';
+    allow create, update: if owner(t) && fields(['role','membershipEventId','joinedAt']) && request.resource.data.role == 'MEMBER'
+     && request.resource.data.joinedAt == request.time && membershipEvent(uid,'JOINED',request.resource.data.membershipEventId)
+     && (!exists(/databases/$(database)/documents/trips/$(t)/members/$(uid)) || resource.data.role != 'MEMBER');
+    allow update: if owner(t) && resource.data.role == 'MEMBER' && fields(['role','membershipEventId'])
+     && request.resource.data.role == 'REVOKED' && membershipEvent(uid,'REVOKED',request.resource.data.membershipEventId);
     allow update: if signed() && request.auth.uid == uid && resource.data.role == 'MEMBER'
      && fields(['role','departureId']) && request.resource.data.role == 'LEFT'
      && str(request.resource.data.departureId,150)
      && !exists(/databases/$(database)/documents/trips/$(t)/departures/$(request.resource.data.departureId))
      && getAfter(/databases/$(database)/documents/trips/$(t)/departures/$(request.resource.data.departureId)).data.uid == uid;
-    allow delete: if owner(t);
+    allow delete: if false;
    }
    match /profiles/{uid} {
     allow read: if member(t);
@@ -54,7 +74,11 @@ service cloud.firestore {
     allow list: if member(t);
     allow create: if owner(t) && fields(['title','value','revision','status']) && str(request.resource.data.title,150) && str(request.resource.data.value,1000) && request.resource.data.revision == 1 && request.resource.data.status == 'OPEN';
     allow update: if owner(t) && (
-      (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status in ['OPEN','LOCKED'])
+      (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','statusEventId']) && request.resource.data.status in ['OPEN','LOCKED']
+       && request.resource.data.status != resource.data.status
+       && str(request.resource.data.statusEventId,150)
+       && !exists(/databases/$(database)/documents/trips/$(t)/sections/$(s)/statusEvents/$(request.resource.data.statusEventId))
+       && getAfter(/databases/$(database)/documents/trips/$(t)/sections/$(s)/statusEvents/$(request.resource.data.statusEventId)).data.status == request.resource.data.status)
       || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['value','revision','status','acceptedProposalId'])
        && resource.data.status == 'OPEN'
        && request.resource.data.revision == resource.data.revision + 1
@@ -67,6 +91,15 @@ service cloud.firestore {
        && getAfter(/databases/$(database)/documents/trips/$(t)/sections/$(s)/proposals/$(request.resource.data.acceptedProposalId)).data.baseRevision == resource.data.revision)
     );
     allow delete: if false;
+    match /statusEvents/{id} {
+     allow read: if member(t);
+     allow create: if owner(t) && fields(['status','uid','createdAt']) && request.resource.data.uid == request.auth.uid && request.resource.data.createdAt == request.time
+      && request.resource.data.status in ['OPEN','LOCKED']
+      && get(/databases/$(database)/documents/trips/$(t)/sections/$(s)).data.status != request.resource.data.status
+      && getAfter(/databases/$(database)/documents/trips/$(t)/sections/$(s)).data.status == request.resource.data.status
+      && getAfter(/databases/$(database)/documents/trips/$(t)/sections/$(s)).data.statusEventId == id;
+     allow update, delete: if false;
+    }
     function ballotOption(v) {
      return v.optionId == 'agree' && v.proposalVersion == 0 ||
       (str(v.optionId,150) && v.optionId != 'agree' && v.optionId != 'neutral' && v.optionId != 'disagree'
@@ -109,7 +142,7 @@ service cloud.firestore {
      allow read: if member(t);
      allow create: if member(t) && fields(['authorId','baseRevision','proposedValue','reason','status','createdAt']) && request.resource.data.authorId == request.auth.uid && active(t,s,request.resource.data.baseRevision) && str(request.resource.data.proposedValue,500) && request.resource.data.reason is string && request.resource.data.reason.size() <= 2000 && request.resource.data.status == 'PENDING' && request.resource.data.createdAt == request.time;
      allow update: if resource.data.status == 'PENDING' && (
-      (member(t) && resource.data.authorId == request.auth.uid && active(t,s,resource.data.baseRevision) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status == 'WITHDRAWN')
+      (member(t) && resource.data.authorId == request.auth.uid && active(t,s,resource.data.baseRevision) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','withdrawnAt']) && request.resource.data.status == 'WITHDRAWN' && request.resource.data.withdrawnAt == request.time)
       || (member(t) && resource.data.authorId == request.auth.uid && active(t,s,resource.data.baseRevision)
        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['proposedValue','reason','version','editId'])
        && str(request.resource.data.proposedValue,500) && request.resource.data.reason is string && request.resource.data.reason.size() <= 2000
@@ -128,7 +161,7 @@ service cloud.firestore {
      );
      allow delete: if false;
      match /edits/{eventId} {
-      allow read: if member(t);
+      allow read: if owner(t) || (member(t) && get(/databases/$(database)/documents/trips/$(t)/sections/$(s)/proposals/$(id)).data.authorId == request.auth.uid);
       allow create: if member(t) && fields(['authorId','createdAt','previousValue','previousReason','previousVersion','value','reason','version'])
        && request.resource.data.authorId == request.auth.uid && request.resource.data.createdAt == request.time
        && getAfter(/databases/$(database)/documents/trips/$(t)/sections/$(s)/proposals/$(id)).data.editId == eventId
