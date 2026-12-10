@@ -2,6 +2,8 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import './style.css';
 import {mountReview} from './review';
+import {db} from './firebase';
+import {doc,onSnapshot} from 'firebase/firestore';
 import {parseGPX,distance} from './gpx';
 import type {Trip,TrackPoint} from './types';
 const app=document.querySelector<HTMLDivElement>('#app')!;
@@ -37,7 +39,7 @@ async function main(){
  const btn=el('button','Xóa track');btn.onclick=()=>{map.removeLayer(layer);layers.removeLayer(layer);row.remove();};row.append(btn);tracks.append(row);}
  input.onchange=async()=>{for(const file of Array.from(input.files||[])){try{if(file.size>10*1024*1024)throw Error('GPX vượt 10 MB');addTrack(file.name,await file.text());status.textContent='Đã nhập GPX. Track chỉ lưu trong phiên hiện tại.';}catch(e){status.textContent=String(e);}}input.value='';};
  for(const tr of t.tracks){try{const response=await fetch(root+tr.path);if(!response.ok)throw Error('Không tải được GPX');addTrack(tr.name,await response.text());const a=link('Tải '+tr.name,root+tr.path);a.download=tr.path.split('/').pop()||'track.gpx';mapSec.append(a);}catch(e){status.textContent=String(e);}}
- const schedule=section('itinerary','Lịch trình');for(const item of t.itinerary){const row=el('article','','timeline');row.append(el('strong',item.time),el('h3',item.title),el('p',item.detail));if(item.reviewable)row.append(el('small','Có thể review tại mục Review','review'));schedule.append(row);}
+ const schedule=section('itinerary','Lịch trình');for(const item of t.itinerary){const row=el('article','','timeline');row.append(el('strong',item.time),el('h3',item.title),el('p',item.detail));if(item.reviewable){const current=el('p','','notice');current.hidden=true;row.append(current,el('small','Có thể review tại mục Review','review'));onSnapshot(doc(db,'trips',t.id,'sections',item.id),snap=>{const d=snap.data();current.hidden=!d||d.revision<=1;current.textContent=current.hidden?'':'Phương án cập nhật (ưu tiên hơn lịch gốc): '+String(d?.value);},()=>{current.hidden=false;current.textContent='Chưa tải được cập nhật review; lịch gốc chỉ để tham khảo.';});}schedule.append(row);}
  const food=section('places','Địa điểm');for(const p of t.places){const row=el('article');row.append(el('h3',p.name),el('p',p.note),link('Mở Google Maps','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.query)));food.append(row);}
  const weather=section('weather','Thời tiết');weather.append(el('p',t.weather.note,'notice'),el('h3',t.weather.range),el('p',t.weather.rain),el('small','Nguồn tham khảo ngày '+t.weather.updated));
  const gear=section('gear','Checklist cá nhân');const key='trip-planner:'+t.id+':checklist';let saved:number[]=[];try{const x=JSON.parse(localStorage.getItem(key)||'[]');if(Array.isArray(x))saved=[...new Set(x.filter(i=>Number.isInteger(i)&&i>=0&&i<t.checklist.length))];}catch{}

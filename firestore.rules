@@ -23,9 +23,21 @@ service cloud.firestore {
     allow delete: if owner(t);
    }
    match /sections/{s} {
-    allow read: if member(t);
+    allow get: if true;
+    allow list: if member(t);
     allow create: if owner(t) && fields(['title','value','revision','status']) && str(request.resource.data.title,150) && str(request.resource.data.value,1000) && request.resource.data.revision == 1 && request.resource.data.status == 'OPEN';
-    allow update: if owner(t) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status in ['OPEN','LOCKED'];
+    allow update: if owner(t) && (
+      (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status in ['OPEN','LOCKED'])
+      || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['value','revision','status','acceptedProposalId'])
+       && request.resource.data.revision == resource.data.revision + 1
+       && request.resource.data.status == 'OPEN'
+       && str(request.resource.data.value,500)
+       && str(request.resource.data.acceptedProposalId,150)
+       && get(/databases/$(database)/documents/trips/$(t)/sections/$(s)/proposals/$(request.resource.data.acceptedProposalId)).data.status == 'PENDING'
+       && getAfter(/databases/$(database)/documents/trips/$(t)/sections/$(s)/proposals/$(request.resource.data.acceptedProposalId)).data.status == 'ACCEPTED'
+       && getAfter(/databases/$(database)/documents/trips/$(t)/sections/$(s)/proposals/$(request.resource.data.acceptedProposalId)).data.proposedValue == request.resource.data.value
+       && getAfter(/databases/$(database)/documents/trips/$(t)/sections/$(s)/proposals/$(request.resource.data.acceptedProposalId)).data.baseRevision == resource.data.revision)
+    );
     allow delete: if false;
     match /votes/{uid} {
      allow read: if member(t);
@@ -35,12 +47,23 @@ service cloud.firestore {
     match /comments/{id} {
      allow read: if member(t);
      allow create: if member(t) && fields(['authorId','revision','body','createdAt']) && request.resource.data.authorId == request.auth.uid && active(t,s,request.resource.data.revision) && str(request.resource.data.body,2000) && request.resource.data.createdAt == request.time;
-     allow update, delete: if false;
+     allow update: if member(t) && resource.data.authorId == request.auth.uid && active(t,s,resource.data.revision) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['body']) && str(request.resource.data.body,2000);
+     allow delete: if member(t) && resource.data.authorId == request.auth.uid && active(t,s,resource.data.revision);
     }
     match /proposals/{id} {
      allow read: if member(t);
      allow create: if member(t) && fields(['authorId','baseRevision','proposedValue','reason','status','createdAt']) && request.resource.data.authorId == request.auth.uid && active(t,s,request.resource.data.baseRevision) && str(request.resource.data.proposedValue,500) && str(request.resource.data.reason,2000) && request.resource.data.status == 'PENDING' && request.resource.data.createdAt == request.time;
-     allow update, delete: if false;
+     allow update: if resource.data.status == 'PENDING' && (
+      (member(t) && resource.data.authorId == request.auth.uid && active(t,s,resource.data.baseRevision) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status == 'WITHDRAWN')
+      || (owner(t) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','resolvedAt','resolvedBy']) && request.resource.data.resolvedAt == request.time && request.resource.data.resolvedBy == request.auth.uid &&
+       (request.resource.data.status == 'REJECTED' ||
+        (request.resource.data.status == 'ACCEPTED'
+         && get(/databases/$(database)/documents/trips/$(t)/sections/$(s)).data.revision == resource.data.baseRevision
+         && getAfter(/databases/$(database)/documents/trips/$(t)/sections/$(s)).data.revision == resource.data.baseRevision + 1
+         && getAfter(/databases/$(database)/documents/trips/$(t)/sections/$(s)).data.acceptedProposalId == id
+         && getAfter(/databases/$(database)/documents/trips/$(t)/sections/$(s)).data.value == resource.data.proposedValue)))
+     );
+     allow delete: if false;
     }
    }
   }
