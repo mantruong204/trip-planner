@@ -17,6 +17,18 @@ service cloud.firestore {
   }
   function creator() { return owner('toc-tien-thi-vai-20261212'); }
   match /onlineTrips/{t} {
+   match /resources/{id} {
+    allow read: if true;
+    function validResource() {
+     let r = request.resource.data;
+     return fields(['kind','title','detail','url']) && str(r.title,150)
+      && r.detail is string && r.detail.size() <= 500 && r.url is string && r.url.size() <= 1500
+      && ((r.kind in ['PLACE','CHECKLIST'] && r.url == '') ||
+          (r.kind in ['LINK','GPX'] && r.url.matches('https://[^ ]+')));
+    }
+    allow create, update: if owner(t) && tripOpen(t) && validResource();
+    allow delete: if owner(t) && tripOpen(t);
+   }
    match /activities/{id} {
     allow read: if true;
     function editable() { return owner(t) && get(/databases/$(database)/documents/onlineTrips/$(t)).data.state == 'ACTIVE'; }

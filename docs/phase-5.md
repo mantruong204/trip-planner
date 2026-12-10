@@ -48,3 +48,6 @@ Online trip activity collection with public reads and owner-only edits while act
 
 ## Online collaboration (v0.6.3)
 Reuses existing review module with online activity definitions and public accepted-plan cards. Organizer initializes missing review sections using existing dashboard action. Base activity content immutable after initialization, position still editable. Archive blocks section and proposal decisions; existing membership operations remain allowed by rules and lifecycle hardening is deferred. Archived UI hides collaboration. Activity changes remount review listeners and can discard in-progress feedback drafts. No real-account UAT yet; publish rules after CI before merge.
+
+## Online resources (v0.6.4)
+Public resource documents for places, checklist templates, reference links and GPX source links. Only organizer edits active trips. Personal checklist state and imported GPX stay on the device, keyed by trip. GPX uses existing parser and IndexedDB, Leaflet online tiles; shared GPX links are opened manually, no cloud file hosting. UI reads at most 100 resource documents per trip. HTTPS links are validated in UI and rules; external destinations are not verified. No changes to static trip. Requires rules publish after CI; manual UAT deferred.

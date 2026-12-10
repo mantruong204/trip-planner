@@ -6,6 +6,7 @@ import {mountItineraryBuilder,type Activity} from './itinerary-builder';
 import {mountReview} from './review';
 import {readPlan} from './plan-value';
 import type {Trip} from './types';
+import {mountTripResources,mountLocalGPX} from './online-resources';
 const creatorTrip='toc-tien-thi-vai-20261212';
 const el=(tag:string,text='')=>{const n=document.createElement(tag);n.textContent=text;return n;};
 export function mountOnlineCatalog(root:HTMLElement,onEntries:(entries:CatalogEntry[])=>void){
@@ -47,6 +48,8 @@ export async function showOnlineTrip(root:HTMLElement,id:string){
  }
  mountItineraryBuilder(builder,id,String(snap.data().ownerId),renderCollaboration);
  onAuthStateChanged(auth,user=>{builder.hidden=user?.uid!==snap.data().ownerId;});
+ const resources=el('section');resources.append(el('h2','Tài nguyên & checklist'));body.append(resources);mountTripResources(resources,id,String(snap.data().ownerId));
+ const map=el('section');map.append(el('h2','Bản đồ & GPX cá nhân'));body.append(map);mountLocalGPX(map,id);
  const editor=el('section');body.append(editor);editor.hidden=true;
  let current=snap.data();function draw(){collaboration.hidden=current.state==='ARCHIVED';for(const slot of publicRows.querySelectorAll<HTMLElement>('.inline-review-slot'))slot.hidden=current.state==='ARCHIVED';heading.textContent=String(current.title);document.title=heading.textContent+' | Trip Planner';summary.textContent=String(current.summary);date.textContent=String(current.date);status.textContent=current.state==='ARCHIVED'?'Đã lưu trữ':'Đang lên kế hoạch';}
  draw();onSnapshot(ref,s=>{if(s.exists()){current=s.data();draw();}});
