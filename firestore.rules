@@ -66,20 +66,40 @@ service cloud.firestore {
        && getAfter(/databases/$(database)/documents/trips/$(t)/sections/$(s)/proposals/$(request.resource.data.acceptedProposalId)).data.baseRevision == resource.data.revision)
     );
     allow delete: if false;
+    function ballotOption(v) {
+     return v.optionId == 'agree' && v.proposalVersion == 0 ||
+      (str(v.optionId,150) && v.optionId != 'agree' && v.optionId != 'neutral' && v.optionId != 'disagree'
+       && getAfter(/databases/$(database)/documents/trips/$(t)/sections/$(s)/proposals/$(v.optionId)).data.status == 'PENDING'
+       && getAfter(/databases/$(database)/documents/trips/$(t)/sections/$(s)/proposals/$(v.optionId)).data.baseRevision == v.revision
+       && getAfter(/databases/$(database)/documents/trips/$(t)/sections/$(s)/proposals/$(v.optionId)).data.get('version',1) == v.proposalVersion);
+    }
+    function ballotEvent(uid,v) {
+     let event = getAfter(/databases/$(database)/documents/trips/$(t)/sections/$(s)/voteEvents/$(v.eventId)).data;
+     return event.uid == uid && event.revision == v.revision && event.optionId == v.optionId
+      && event.proposalVersion == v.proposalVersion && event.createdAt == request.time
+      && event.previousOption == (exists(/databases/$(database)/documents/trips/$(t)/sections/$(s)/votes/$(uid)) ? get(/databases/$(database)/documents/trips/$(t)/sections/$(s)/votes/$(uid)).data.optionId : '')
+      && event.previousRevision == (exists(/databases/$(database)/documents/trips/$(t)/sections/$(s)/votes/$(uid)) ? get(/databases/$(database)/documents/trips/$(t)/sections/$(s)/votes/$(uid)).data.revision : 0)
+      && event.previousVersion == (exists(/databases/$(database)/documents/trips/$(t)/sections/$(s)/votes/$(uid)) ? get(/databases/$(database)/documents/trips/$(t)/sections/$(s)/votes/$(uid)).data.get('proposalVersion',0) : 0);
+    }
+    match /voteEvents/{id} {
+     allow read: if owner(t);
+     allow create: if member(t) && fields(['uid','revision','optionId','proposalVersion','previousOption','previousRevision','previousVersion','createdAt'])
+      && request.resource.data.uid == request.auth.uid && request.resource.data.createdAt == request.time
+      && getAfter(/databases/$(database)/documents/trips/$(t)/sections/$(s)/votes/$(request.auth.uid)).data.eventId == id;
+     allow update, delete: if false;
+    }
     match /votes/{uid} {
      allow read: if member(t);
-     allow create, update: if member(t) && request.auth.uid == uid && fields(['revision','optionId','updatedAt']) && active(t,s,request.resource.data.revision) && request.resource.data.optionId in ['agree','disagree','neutral'] && request.resource.data.updatedAt == request.time;
+     allow create, update: if member(t) && request.auth.uid == uid && fields(['revision','optionId','proposalVersion','updatedAt','eventId']) && active(t,s,request.resource.data.revision) && request.resource.data.updatedAt == request.time && str(request.resource.data.eventId,150) && !exists(/databases/$(database)/documents/trips/$(t)/sections/$(s)/voteEvents/$(request.resource.data.eventId)) && ballotOption(request.resource.data) && ballotEvent(uid,request.resource.data);
      allow delete: if false;
     }
     match /comments/{id} {
      allow read: if member(t);
-     allow create: if member(t) && fields(['authorId','revision','body','createdAt']) && request.resource.data.authorId == request.auth.uid && active(t,s,request.resource.data.revision) && str(request.resource.data.body,2000) && request.resource.data.createdAt == request.time;
-     allow update: if member(t) && resource.data.authorId == request.auth.uid && active(t,s,resource.data.revision) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['body']) && str(request.resource.data.body,2000);
-     allow delete: if member(t) && resource.data.authorId == request.auth.uid && active(t,s,resource.data.revision);
+     allow create, update, delete: if false;
     }
     match /proposals/{id} {
      allow read: if member(t);
-     allow create: if member(t) && fields(['authorId','baseRevision','proposedValue','reason','status','createdAt']) && request.resource.data.authorId == request.auth.uid && active(t,s,request.resource.data.baseRevision) && str(request.resource.data.proposedValue,500) && str(request.resource.data.reason,2000) && request.resource.data.status == 'PENDING' && request.resource.data.createdAt == request.time;
+     allow create: if member(t) && fields(['authorId','baseRevision','proposedValue','reason','status','createdAt']) && request.resource.data.authorId == request.auth.uid && active(t,s,request.resource.data.baseRevision) && str(request.resource.data.proposedValue,500) && request.resource.data.reason is string && request.resource.data.reason.size() <= 2000 && request.resource.data.status == 'PENDING' && request.resource.data.createdAt == request.time;
      allow update: if resource.data.status == 'PENDING' && (
       (member(t) && resource.data.authorId == request.auth.uid && active(t,s,resource.data.baseRevision) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status == 'WITHDRAWN')
       || (owner(t) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','resolvedAt','resolvedBy']) && request.resource.data.resolvedAt == request.time && request.resource.data.resolvedBy == request.auth.uid &&
