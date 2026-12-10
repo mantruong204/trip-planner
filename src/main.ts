@@ -3,6 +3,7 @@ import 'leaflet/dist/leaflet.css';
 import './style.css';
 import {mountReview} from './review';
 import {readPlan} from './plan-value';
+import {tripSummary,summaryText,type LivePlan} from './trip-summary';
 import {db} from './firebase';
 import {doc,onSnapshot} from 'firebase/firestore';
 import {saveTrack,readTracks,removeTrack} from './track-store';
@@ -22,6 +23,14 @@ async function main(){
  const hero=el('header','','hero');hero.append(el('small','TRIP PLANNER / '+t.date),el('h1',t.title),el('p',t.summary),el('p',[t.distance,t.ascent,t.duration].join('  ·  '),'stats'),el('small',t.status+' · Số liệu tham khảo'));app.append(hero);
  const nav=el('nav');app.append(nav);const body=el('main');app.append(body);
  function section(id:string,title:string){const s=el('section');s.id=id;s.append(el('h2',title));body.append(s);const a=document.createElement('a');a.textContent=title;a.href='#'+id;nav.append(a);return s;}
+ const live=new Map<string,LivePlan>();
+ const day=section('trip-day','Ngày đi');day.className='trip-day';const dayStatus=el('p','Đang tải lịch trình…','notice'),dayRows=el('div','','day-rows'),exportStatus=el('p');exportStatus.setAttribute('role','status');const dayActions=el('div','','day-actions');
+ const toggle=el('button','Bật chế độ ngày đi');toggle.setAttribute('aria-pressed','false');toggle.onclick=()=>{const enabled=body.classList.toggle('day-mode');toggle.textContent=enabled?'Thoát chế độ ngày đi':'Bật chế độ ngày đi';toggle.setAttribute('aria-pressed',String(enabled));if(enabled)day.scrollIntoView({block:'start'});};
+ const download=el('button','Tải lịch trình offline (.txt)');download.onclick=()=>{const snapshot=tripSummary(t,live,new Date().toLocaleString('vi-VN',{timeZone:t.timezone}));const url=URL.createObjectURL(new Blob([summaryText(snapshot)],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=t.id+'-lich-trinh.txt';document.body.append(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);exportStatus.textContent='Đã yêu cầu tải bản sao. Mở file đã tải để kiểm tra trước khi mất mạng.';};
+ dayActions.append(toggle,download);day.append(dayStatus,dayActions,exportStatus,dayRows,el('small','File TXT mở được khi mất mạng; không chứa bản đồ, GPX hay dữ liệu biểu quyết. Hãy tải GPX riêng và dùng ứng dụng GPS offline.'));
+ function redrawDay(){const snapshot=tripSummary(t,live,new Date().toISOString());dayStatus.textContent=snapshot.locked===snapshot.reviewable&&snapshot.reviewable>0?'Tất cả mục review đã khóa (theo dữ liệu đã xác minh). Các mốc ước tính vẫn có thể thay đổi.':snapshot.locked+'/'+snapshot.reviewable+' mục đã khóa · Chưa phải lịch trình chốt hoàn toàn';dayRows.replaceChildren();for(const r of snapshot.rows){const row=el('article','','day-row');row.append(el('strong',r.time),el('h3',r.title));if(r.place)row.append(el('p',r.place));row.append(el('p',r.detail),el('small',r.status==='LOCKED'?'Đã khóa':r.status==='OPEN'?'Còn mở':r.status==='ESTIMATE'?'Mốc ước tính':'Chưa xác minh'));dayRows.append(row);}}
+ redrawDay();
+ window.addEventListener('offline',()=>{for(const value of live.values())value.verified=false;redrawDay();});
  const mapSec=section('map','Bản đồ');mapSec.append(el('p','Bản đồ khảo sát online; dùng ứng dụng GPS offline khi trekking.','notice'));
  mapSec.append(el('h3','Bản đồ trekking (Leaflet)'));
  const mapDiv=el('div','','map');mapSec.append(mapDiv);
@@ -54,7 +63,7 @@ async function main(){
  const row=el('article','','timeline itinerary-card');row.dataset.activity=item.id;row.dataset.reviewable=String(item.reviewable);
  const marker=el('span',String(t.itinerary.indexOf(item)+1).padStart(2,'0'),'timeline-marker');marker.setAttribute('aria-hidden','true');
  const header=el('div','','itinerary-card-header');const time=el('strong',item.time,'itinerary-time'),title=el('h3',item.title),place=el('p',item.location||'','itinerary-place'),detail=el('p',item.detail,'itinerary-detail');place.hidden=!item.location;const heading=el('div','','itinerary-heading');heading.append(time,title);header.append(heading);row.append(marker,header,place,detail);
- if(item.reviewable){const current=el('small','','review');current.hidden=true;const slot=el('div','','inline-review-slot');slot.dataset.reviewSection=item.id;reviewSlots.set(item.id,slot);row.append(current,slot);onSnapshot(doc(db,'trips',t.id,'sections',item.id),snap=>{const d=snap.data();sectionStatuses.set(item.id,d?.status||'MISSING');updateFinal();const plan=readPlan(item,d?.value,d?.revision||1);time.textContent=plan.time;place.textContent=plan.place;place.hidden=!plan.place;detail.textContent=plan.detail;current.hidden=!d||d.revision<=1;current.textContent=current.hidden?'':'Đã cập nhật · revision '+d?.revision;},()=>{sectionStatuses.delete(item.id);updateFinal();current.hidden=false;current.textContent='Chưa tải được cập nhật review; lịch gốc chỉ để tham khảo.';});}
+ if(item.reviewable){const current=el('small','','review');current.hidden=true;const slot=el('div','','inline-review-slot');slot.dataset.reviewSection=item.id;reviewSlots.set(item.id,slot);row.append(current,slot);onSnapshot(doc(db,'trips',t.id,'sections',item.id),{includeMetadataChanges:true},snap=>{const d=snap.data();sectionStatuses.set(item.id,d?.status||'MISSING');updateFinal();const plan=readPlan(item,d?.value,d?.revision||1);live.set(item.id,{plan,status:d?.status||'MISSING',revision:d?.revision||1,verified:!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites&&navigator.onLine});redrawDay();time.textContent=plan.time;place.textContent=plan.place;place.hidden=!plan.place;detail.textContent=plan.detail;current.hidden=!d||d.revision<=1;current.textContent=current.hidden?'':'Đã cập nhật · revision '+d?.revision;},()=>{sectionStatuses.delete(item.id);updateFinal();const previous=live.get(item.id);if(previous)previous.verified=false;redrawDay();current.hidden=false;current.textContent='Chưa tải được cập nhật review; lịch gốc chỉ để tham khảo.';});}
  else row.append(el('small','Mốc ước tính · ưu tiên an toàn','review'));
  timeline.append(row);
  }

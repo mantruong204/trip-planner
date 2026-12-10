@@ -33,3 +33,6 @@ Member/organizer overview reuses existing section, membership, proposal and ball
 
 ## Proposal comparison (v0.5.8)
 Compare one current-revision pending proposal against the current plan, with changed fields and live valid vote counts. Read-only comparison uses existing member permissions and subscriptions. No new rules. Manual UAT deferred.
+
+## Trip day mode and offline text (v0.5.9)
+Public compact day view, live accepted plan fields, verification labels based on server snapshots, downloadable UTF-8 text snapshot including checklist, places, dated weather and safety. Text file is usable offline after download; website itself, maps and GPS navigation are not offline-enabled. No private data exported, no rules changes. Manual UAT deferred.
