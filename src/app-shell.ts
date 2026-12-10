@@ -1,3 +1,4 @@
+import {styleButton} from './ui';
 import {auth,google} from './firebase';
 import {onAuthStateChanged,signInWithPopup,signOut} from 'firebase/auth';
 const el=(tag:string,text='')=>{const n=document.createElement(tag);n.textContent=text;return n;};
@@ -5,7 +6,7 @@ export function mountAppBar(root:HTMLElement){
  const bar=el('div');bar.className='app-bar';const brand=document.createElement('a');brand.href='?view=trips';brand.className='app-brand';const mark=el('span','↗');mark.className='brand-mark';brand.append(mark,el('span','Trip Planner'));bar.append(brand);
  const account=el('div');account.className='app-account';const status=el('p');status.className='account-error';status.setAttribute('role','status');bar.append(account,status);root.prepend(bar);
  function button(label:string,fn:()=>Promise<unknown>){const b=el('button',label) as HTMLButtonElement;b.type='button';b.onclick=async()=>{b.disabled=true;status.textContent='';try{await fn();}catch(e){status.textContent=String(e);}finally{b.disabled=false;}};return b;}
- onAuthStateChanged(auth,user=>{account.replaceChildren();if(!user){const b=button('Đăng nhập Google',()=>signInWithPopup(auth,google));b.className='account-login';account.append(b);return;}
+ onAuthStateChanged(auth,user=>{account.replaceChildren();if(!user){const b=styleButton(button('Đăng nhập Google',()=>signInWithPopup(auth,google)),'primary');b.classList.add('account-login');account.append(b);return;}
  const menu=document.createElement('details');menu.className='account-menu';const trigger=el('summary');trigger.setAttribute('aria-label','Tài khoản');const avatar=el('span',(user.displayName||'M').charAt(0).toUpperCase());avatar.className='person-avatar';if(user.photoURL&&/^https:\/\/[a-zA-Z0-9.-]*googleusercontent\.com\//.test(user.photoURL)){const img=document.createElement('img');img.src=user.photoURL;img.alt='';img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();avatar.append(img);}trigger.append(avatar,el('span',user.displayName||'Member'),el('span','⌄'));menu.append(trigger);const panel=el('div');panel.className='account-popover';panel.append(el('strong',user.displayName||'Member'));const trips=document.createElement('a');trips.href='?view=trips';trips.textContent='Tất cả chuyến đi';panel.append(trips,button('Đăng xuất',()=>signOut(auth)));menu.append(panel);account.append(menu);
  menu.onkeydown=e=>{if(e.key==='Escape'){menu.open=false;trigger.focus();}};});
  document.addEventListener('pointerdown',e=>{const m=account.querySelector('details');if(m&&e.target instanceof Node&&!m.contains(e.target))m.open=false;});

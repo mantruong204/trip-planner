@@ -60,3 +60,6 @@ Online trip day mode and public TXT export including resources, verified snapsho
 
 ## RC2 workspace redesign
 Shared app bar with Google account menu, horizontal responsive tabs, one visible workspace panel, hash deep links and keyboard navigation, owner-only builder/settings destinations. Legacy and online trip layouts share the shell. Existing collaboration remains inline; group management in separate tab. Day mode restricts available destinations rather than expanding all panels. Map invalidates size on tab activation. Catalog uses global account bar. Sources: NN/g Tabs Used Right and Material Design layout/navigation guidance. No rule changes. Authenticated and online trip visual UAT still outstanding.
+
+## RC3 component design system
+Shared design tokens, semantic action variants, consistent controls, forms and surfaces. Legacy CSS retained for feature-specific layout. Public browser regression added; authenticated visual UAT remains deferred. No rules changes.
