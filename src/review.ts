@@ -44,6 +44,28 @@ export function mountReview(root:HTMLElement,trip:Trip,slots:Map<string,HTMLElem
    const profiles=new Map<string,{displayName:string;photoURL:string}>();
    const activeMembers=new Set<string>([ownerId]);const joinedAt=new Map<string,number>();
    let directoryReady=false;
+   type OverviewEntry={status:string;revision:number;agreed:number;voted:number;total:number;alternatives:number;own:string};
+   const overviewEntries=new Map<string,OverviewEntry>();
+   const overview=el('article');overview.className='decision-overview';overview.append(el('h3','Tiến độ chốt lịch trình'));
+   const overviewText=el('p'),overviewRows=el('div'),overviewFilter=document.createElement('select');overviewFilter.setAttribute('aria-label','Lọc tiến độ lịch trình');
+   for(const [value,label] of [['all','Tất cả hoạt động'],['mine','Tôi chưa biểu quyết'],['attention','Cần xem xét'],['locked','Đã khóa']]){const option=document.createElement('option');option.value=value;option.textContent=label;overviewFilter.append(option);}
+   overview.append(overviewText,overviewFilter,overviewRows);content.append(overview);
+   const reviewable=trip.itinerary.filter(x=>x.reviewable);
+   function redrawOverview(){
+    const ready=[...overviewEntries.values()];const locked=ready.filter(x=>x.status==='LOCKED').length;const open=ready.filter(x=>x.status==='OPEN');const voted=open.filter(x=>x.own).length;
+    overviewText.textContent=locked+'/'+reviewable.length+' đã khóa · '+voted+'/'+open.length+' mục đang mở bạn đã biểu quyết'+(ready.length!==reviewable.length?' · Đang tải hoặc chưa khởi tạo một số mục':'');
+    overviewRows.replaceChildren();
+    for(const item of reviewable){const e=overviewEntries.get(item.id);const mode=overviewFilter.value;
+     if(mode==='mine'&&(!e||e.status!=='OPEN'||e.own))continue;
+     if(mode==='attention'&&(!e||e.status!=='OPEN'||(e.voted===e.total&&e.agreed===e.total&&e.alternatives===0)))continue;
+     if(mode==='locked'&&e?.status!=='LOCKED')continue;
+     const row=el('div');row.className='overview-row';const heading=el('div');heading.className='overview-heading';heading.append(el('strong',item.title),el('small',!e?'Chưa có kết quả':e.status==='LOCKED'?'Đã khóa':e.alternatives>0?'Có đề xuất':e.voted<e.total?'Chưa đủ vote':'Đã đủ vote'));
+     const a=document.createElement('a');a.href='#activity-'+item.id;a.textContent='Xem';a.onclick=()=>{const card=slots.get(item.id)?.closest('article');if(card){card.scrollIntoView({block:'start'});}};heading.append(a);row.append(heading);
+     if(e){const meter=document.createElement('progress');meter.max=Math.max(1,e.total);meter.value=e.voted;meter.setAttribute('aria-label','Tiến độ biểu quyết '+item.title);row.append(meter,el('small',e.agreed+'/'+e.total+' đồng ý · '+(e.voted-e.agreed)+' chọn đề xuất · '+(e.total-e.voted)+' chưa vote · '+e.alternatives+' đề xuất'),el('small',e.own?'Bạn đã biểu quyết':'Bạn chưa biểu quyết'));}
+     overviewRows.append(row);
+    }if(!overviewRows.children.length)overviewRows.append(el('p','Không có hoạt động phù hợp.'));
+   }
+   overviewFilter.onchange=redrawOverview;redrawOverview();
    const roster=el('article');roster.className='group-directory';roster.append(el('h3','Thành viên nhóm'));const people=el('div');roster.append(people);content.append(roster);
    const activity=el('article');activity.append(el('h3','Hoạt động nhóm'));const events=el('div');activity.append(events);content.append(activity);
    type ActivityEntry={key:string;uid:string;at:number;kind:string;section:string;message:string};
@@ -56,7 +78,7 @@ export function mountReview(root:HTMLElement,trip:Trip,slots:Map<string,HTMLElem
    if(audit){audit.className='activity-log';audit.append(el('h3','Lịch sử biểu quyết — Organizer'));auditFilter.setAttribute('aria-label','Lọc lịch sử theo hoạt động');for(const [value,label] of [['all','Tất cả mục lịch trình'],...trip.itinerary.filter(x=>x.reviewable).map(x=>[x.id,x.title])]){const o=document.createElement('option');o.value=value;o.textContent=label;auditFilter.append(o);}audit.append(auditFilter,auditBody);content.append(audit);}
    activity.className='activity-log';
    function fold(article:HTMLElement,label:string,open=false){const d=document.createElement('details');d.className='dashboard-fold';d.open=open;d.append(el('summary',label));article.replaceWith(d);d.append(article);const heading=article.querySelector('h3');if(heading)heading.hidden=true;}
-   fold(roster,'Thành viên nhóm',true);fold(activity,'Hoạt động nhóm');if(audit)fold(audit,'Lịch sử biểu quyết · Organizer');
+   fold(overview,'Tiến độ chốt lịch trình',true);fold(roster,'Thành viên nhóm',true);fold(activity,'Hoạt động nhóm');if(audit)fold(audit,'Lịch sử biểu quyết · Organizer');
    function renderFeed(target:HTMLElement,sources:Map<string,ActivityEntry[]>,predicate:(e:ActivityEntry)=>boolean,prefix:string){
     const entries=[...sources.values()].flat().filter(predicate).sort((a,b)=>b.at-a.at||a.key.localeCompare(b.key));target.replaceChildren();
     const relevant=(key:string)=>prefix==='vote'?key.startsWith('vote:'):!key.startsWith('vote:');
@@ -88,7 +110,7 @@ export function mountReview(root:HTMLElement,trip:Trip,slots:Map<string,HTMLElem
     const dashboard=el('article');dashboard.className='organizer-dashboard';dashboard.append(el('h3','Organizer dashboard'));
     const summary=el('p'),memberList=el('div'),sectionSummary=el('div');dashboard.append(summary,el('h4','Thành viên đã duyệt'),memberList,el('h4','Trạng thái review'),sectionSummary);content.append(dashboard);fold(dashboard,'Quản lý chuyến đi',true);
     let members=0,pending=0;const refresh=()=>summary.textContent=members+' member · '+pending+' yêu cầu đang chờ';
-    childOff.push(onSnapshot(collection(tripRef,'members'),snap=>{members=snap.docs.filter(m=>m.data().role==='MEMBER').length;refresh();memberList.replaceChildren();if(!members)memberList.append(el('p','Chưa có member.'));snap.forEach(m=>{if(m.data().role!=='MEMBER')return;const row=el('div');row.className='member-row';row.append(el('small',m.id));action(row,'Thu hồi quyền',async()=>{if(!window.confirm('Thu hồi quyền review của thành viên này?'))return false;const event=doc(collection(tripRef,'membershipEvents'));const batch=writeBatch(db);batch.set(event,{uid:m.id,kind:'REVOKED',createdAt:serverTimestamp()});batch.set(m.ref,{role:'REVOKED',membershipEventId:event.id});await batch.commit();});memberList.append(row);});},report));
+    childOff.push(onSnapshot(collection(tripRef,'members'),snap=>{members=snap.docs.filter(m=>m.data().role==='MEMBER').length;refresh();memberList.replaceChildren();if(!members)memberList.append(el('p','Chưa có member.'));snap.forEach(m=>{if(m.data().role!=='MEMBER')return;const row=el('div');row.className='member-row';row.append(profileFor(m.id));action(row,'Thu hồi quyền',async()=>{if(!window.confirm('Thu hồi quyền review của thành viên này?'))return false;const event=doc(collection(tripRef,'membershipEvents'));const batch=writeBatch(db);batch.set(event,{uid:m.id,kind:'REVOKED',createdAt:serverTimestamp()});batch.set(m.ref,{role:'REVOKED',membershipEventId:event.id});await batch.commit();});memberList.append(row);});},report));
     const reviewItems=trip.itinerary.filter(x=>x.reviewable);const sectionState=new Map<string,string>();
     for(const item of reviewItems){childOff.push(onSnapshot(doc(tripRef,'sections',item.id),snap=>{sectionState.set(item.id,snap.exists()?String(snap.data().status):'Chưa tạo');sectionSummary.replaceChildren();for(const x of reviewItems){const p=el('p',x.title+' — '+(sectionState.get(x.id)||'Đang tải'));sectionSummary.append(p);}},report));}
     action(dashboard,'Khóa tất cả review',async()=>{if(!window.confirm('Khóa toàn bộ review?'))return false;for(const item of reviewItems)await changeStatus(item.id,'LOCKED');});
@@ -107,10 +129,10 @@ export function mountReview(root:HTMLElement,trip:Trip,slots:Map<string,HTMLElem
     });
    }
    for(const item of trip.itinerary.filter(x=>x.reviewable)){
-    const slot=slots.get(item.id);if(!slot)continue;slot.replaceChildren();const area=el('div');area.className='inline-review';slot.append(area);
+    const slot=slots.get(item.id);if(!slot)continue;const card=slot.closest('article');if(card)card.id='activity-'+item.id;slot.replaceChildren();const area=el('div');area.className='inline-review';slot.append(area);
     const ref=doc(tripRef,'sections',item.id);let rowOff:Unsubscribe[]=[];
     childOff.push(onSnapshot(query(collection(ref,'statusEvents'),orderBy('createdAt','desc'),limit(100)),q=>{activitySources.set('status:'+item.id,q.docs.map(e=>({key:e.id,uid:String(e.data().uid),at:timestamp(e.data().createdAt),kind:'decision',section:item.id,message:e.data().status==='LOCKED'?'Đã khóa review':'Đã mở lại review'})));feedLoaded('status:'+item.id);},feedError('status:'+item.id)));
-    let refreshVotes:()=>void=()=>{};const clearRow=()=>{voteRefresh.delete(refreshVotes);rowOff.forEach(off=>off());rowOff=[];area.replaceChildren();};childOff.push(clearRow);
+    let refreshVotes:()=>void=()=>{};const clearRow=()=>{overviewEntries.delete(item.id);redrawOverview();voteRefresh.delete(refreshVotes);rowOff.forEach(off=>off());rowOff=[];area.replaceChildren();};childOff.push(clearRow);
     childOff.push(onSnapshot(ref,snap=>{
      clearRow();if(!snap.exists()){area.append(el('p','Chưa mở review.'));return;}
      const s=snap.data();const localStatus=el('p');localStatus.className='inline-status';localStatus.setAttribute('role','status');const meta=el('div');meta.className='inline-meta';const state=el('small',s.status==='OPEN'?'Đang nhận góp ý':'Đã khóa');state.className='review-state';state.dataset.state=s.status;meta.append(state,el('small','v'+s.revision));const doAction=(parent:HTMLElement,label:string,fn:()=>Promise<unknown>)=>action(parent,label,fn,localStatus);const feedback=el('details') as HTMLDetailsElement;feedback.className='inline-feedback';const toggle=el('summary','Các đề xuất');feedback.append(toggle);
@@ -154,13 +176,14 @@ export function mountReview(root:HTMLElement,trip:Trip,slots:Map<string,HTMLElem
       for(const p of proposalDocs){const d=p.data();if(d.status==='PENDING'&&d.baseRevision===s.revision)validOptions.set(p.id,{version:d.version??1,label:formatPlan(item,d.proposedValue,d.baseRevision+1)});}
       if(!directoryReady||!ballotsReady||!proposalsReady){votes.textContent='Đang tải kết quả…';return;}
       const {groups,own,agreed,voted,total,unvoted:waiting}=tallyBallots(activeMembers,validOptions,s.revision,voteDocs.filter(v=>timestamp(v.data().updatedAt)>=(joinedAt.get(v.id)||0)).map(v=>{const d=v.data();return {uid:v.id,revision:d.revision,optionId:d.optionId,proposalVersion:d.proposalVersion};}),user!.uid);
+      overviewEntries.set(item.id,{status:s.status,revision:s.revision,agreed,voted,total,alternatives:validOptions.size-1,own});redrawOverview();
       votes.textContent=agreed+'/'+total+' đồng ý · '+(voted-agreed)+' chọn đề xuất · '+(total-voted)+' chưa biểu quyết';agreePart.style.width=(100*agreed/Math.max(1,total))+'%';alternativePart.style.width=(100*(voted-agreed)/Math.max(1,total))+'%';waitingPart.style.width=(100*(total-voted)/Math.max(1,total))+'%';
       const agree=voteButtons.get('agree');if(agree){agree.textContent=(own==='agree'?'✓ Đã đồng ý':'Đồng ý')+' · '+agreed;agree.setAttribute('aria-pressed',String(own==='agree'));}
       for(const [id,btn] of proposalControls){btn.textContent=(own===id?'✓ Đã chọn':'Ủng hộ')+' · '+(groups.get(id)?.length??0);btn.setAttribute('aria-pressed',String(own===id));}
       voterBody.replaceChildren();for(const [id,g] of groups){const label=validOptions.get(id)!.label;voterBody.append(el('h4',label+' · '+g.length+'/'+total));const people=el('div');people.className='voter-list';for(const uid of g)people.append(profileFor(uid));voterBody.append(people);}
       voterBody.append(el('h4','Chưa biểu quyết · '+(total-voted)));const unvoted=el('div');unvoted.className='voter-list';for(const uid of waiting)unvoted.append(profileFor(uid));voterBody.append(unvoted);
       const label='Góp ý · '+(validOptions.size-1);const btn=area.querySelector<HTMLButtonElement>('.feedback-action');if(btn)btn.textContent=label;toggle.textContent='Các đề xuất · '+(validOptions.size-1);
-     };voteRefresh.add(refreshVotes);rowOff.push(onSnapshot(collection(ref,'votes'),q=>{voteDocs=q.docs;ballotsReady=true;refreshVotes();},report));
+     };voteRefresh.add(refreshVotes);rowOff.push(onSnapshot(collection(ref,'votes'),q=>{voteDocs=q.docs;ballotsReady=true;refreshVotes();},err=>{ballotsReady=false;overviewEntries.delete(item.id);redrawOverview();votes.textContent='Không tải được kết quả';report(err);}));
      if(organizer){rowOff.push(onSnapshot(query(collection(ref,'voteEvents'),orderBy('createdAt','desc'),limit(100)),q=>{
       auditSources.set('vote:'+item.id,q.docs.map(e=>{const d=e.data();const describe=(id:string,rev:number,version:number)=>id==='agree'?'Phương án hiện tại (rev '+rev+')':id==='neutral'?'Trung lập (cũ)':id==='disagree'?'Không đồng ý (cũ)':id?'Đề xuất #'+id.slice(0,8)+' (v'+version+', rev '+rev+')':'Chưa vote';return {key:e.id,uid:String(d.uid),at:timestamp(d.createdAt),kind:'vote',section:item.id,message:describe(d.previousOption,d.previousRevision,d.previousVersion)+' → '+describe(d.optionId,d.revision,d.proposalVersion)};}));feedLoaded('vote:'+item.id);
      },feedError('vote:'+item.id)));}
