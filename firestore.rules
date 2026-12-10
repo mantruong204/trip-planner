@@ -14,9 +14,25 @@ service cloud.firestore {
     && request.resource.data.displayName == request.auth.token.get('name','Member')
     && request.resource.data.photoURL == request.auth.token.get('picture','');
   }
+  function creator() { return owner('toc-tien-thi-vai-20261212'); }
+  match /onlineTrips/{t} {
+   allow get, list: if true;
+   allow create: if creator() && t.matches('online-[a-z0-9-]{1,80}') && fields(['ownerId','title','date','summary','state','createdAt'])
+    && request.resource.data.ownerId == request.auth.uid && str(request.resource.data.title,100)
+    && request.resource.data.date is string && request.resource.data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+    && str(request.resource.data.summary,500) && request.resource.data.state == 'ACTIVE' && request.resource.data.createdAt == request.time
+    && getAfter(/databases/$(database)/documents/trips/$(t)).data.ownerId == request.auth.uid;
+   allow update: if creator() && resource.data.ownerId == request.auth.uid
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','date','summary','state'])
+    && str(request.resource.data.title,100) && request.resource.data.date is string
+    && request.resource.data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && str(request.resource.data.summary,500)
+    && request.resource.data.state in ['ACTIVE','ARCHIVED'];
+   allow delete: if false;
+  }
   match /trips/{t} {
    allow get: if signed();
-   allow list, create, update, delete: if false;
+   allow list, update, delete: if false;
+   allow create: if creator() && t.matches('online-[a-z0-9-]{1,80}') && fields(['ownerId']) && request.resource.data.ownerId == request.auth.uid && getAfter(/databases/$(database)/documents/onlineTrips/$(t)).data.ownerId == request.auth.uid;
    match /requests/{uid} {
     allow get: if owner(t) || (signed() && request.auth.uid == uid);
     allow list: if owner(t);
