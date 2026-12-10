@@ -89,7 +89,7 @@ export function mountReview(root:HTMLElement,trip:Trip,slots:Map<string,HTMLElem
      const cast=async(optionId:string,proposalVersion:number,newProposal?:{id:string;value:string;reason:string})=>{
       await runTransaction(db,async tx=>{
        const ballot=doc(ref,'votes',user!.uid);const prev=(await tx.get(ballot)).data();
-       if(!newProposal&&prev?.revision===s.revision&&prev.optionId===optionId&&(prev.proposalVersion??0)===proposalVersion)return;
+       if(!newProposal&&prev&&prev.revision===s.revision&&prev.optionId===optionId&&(prev.proposalVersion??0)===proposalVersion)return;
        const event=doc(collection(ref,'voteEvents'));
        if(newProposal)tx.set(doc(ref,'proposals',newProposal.id),{authorId:user!.uid,baseRevision:s.revision,proposedValue:newProposal.value,reason:newProposal.reason,status:'PENDING',createdAt:serverTimestamp()});
        tx.set(ballot,{revision:s.revision,optionId,proposalVersion,eventId:event.id,updatedAt:serverTimestamp()});
