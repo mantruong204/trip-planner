@@ -20,7 +20,12 @@ async function main(){
  const hero=el('header','','hero');hero.append(el('small','TRIP PLANNER / '+t.date),el('h1',t.title),el('p',t.summary),el('p',[t.distance,t.ascent,t.duration].join('  ·  '),'stats'),el('small',t.status+' · Số liệu tham khảo'));app.append(hero);
  const nav=el('nav');app.append(nav);const body=el('main');app.append(body);
  function section(id:string,title:string){const s=el('section');s.id=id;s.append(el('h2',title));body.append(s);const a=document.createElement('a');a.textContent=title;a.href='#'+id;nav.append(a);return s;}
- const mapSec=section('map','Bản đồ');mapSec.append(el('p',t.tracks.length?'Kiểm tra track trước khi sử dụng.':'Bản đồ khu vực ước tính. Chưa có GPX gốc; không dùng để dẫn đường trong rừng.','notice'));
+ const mapSec=section('map','Bản đồ');mapSec.append(el('p','Bản đồ khảo sát online; dùng ứng dụng GPS offline khi trekking.','notice'));
+ if(t.trailSource && /^\d+$/.test(t.trailSource.id)){
+ const source=t.trailSource;const block=el('article');block.append(el('h3','Cung đường GPS tham khảo'),el('p',source.title+' · '+source.author+' / Wikiloc'));
+ const frame=document.createElement('iframe');frame.title='Bản đồ cung đường Wikiloc';frame.className='trail-embed';frame.src='https://www.wikiloc.com/wikiloc/spatialArtifacts.do?event=view&id='+encodeURIComponent(source.id)+'&measures=on&title=on&near=off&images=off&maptype=S';frame.loading='lazy';frame.referrerPolicy='strict-origin-when-cross-origin';block.append(frame,link('Mở bản đồ gốc / tải GPX trên Wikiloc',source.url),el('p','Nếu bản đồ nhúng không hiển thị, mở link gốc hoặc nhập GPX bên dưới.','notice'));mapSec.append(block);
+ }
+ mapSec.append(el('h3','Bản đồ địa điểm và GPX cá nhân'));
  const mapDiv=el('div','','map');mapSec.append(mapDiv);
  const map=L.map(mapDiv).setView(t.center,t.zoom);
  const street=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
@@ -33,7 +38,7 @@ async function main(){
  function addTrack(name:string,xml:string){const segments=parseGPX(xml);if(!segments.length)throw Error('GPX không có đường đi hợp lệ');
  const color=colors[count++%colors.length];const layer=L.featureGroup(segments.map(s=>L.polyline(s.map(p=>[p.lat,p.lon] as L.LatLngTuple),{color,weight:4}))).addTo(map);
  const layerTitle=document.createElement('span');layerTitle.textContent=name;layers.addOverlay(layer,layerTitle.outerHTML);map.fitBounds(layer.getBounds(),{padding:[20,20]});
- const row=el('div','','track');row.append(el('strong',name),el('small',segments.reduce((n,s)=>n+s.length,0)+' điểm GPS'));
+ const row=el('div','','track');row.append(el('strong',name),el('small',segments.reduce((n,s)=>n+s.length,0)+' điểm GPS')); const first=segments[0][0],last=segments.at(-1)!.at(-1)!;L.circleMarker([first.lat,first.lon],{radius:7,color:'#20844b'}).bindTooltip('Start').addTo(layer);L.circleMarker([last.lat,last.lon],{radius:7,color:'#b93630'}).bindTooltip('Finish').addTo(layer);
  const chart=drawElevation(segments);if(chart)row.append(chart);
  const focus=el('button','Xem toàn bộ track');focus.onclick=()=>{if(!map.hasLayer(layer))layer.addTo(map);map.fitBounds(layer.getBounds(),{padding:[20,20]});};row.append(focus);
  const btn=el('button','Xóa track');btn.onclick=()=>{map.removeLayer(layer);layers.removeLayer(layer);row.remove();};row.append(btn);tracks.append(row);}

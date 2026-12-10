@@ -10,10 +10,10 @@
   "duration": "5–7 giờ",
   "ascent": "~667 m",
   "center": [
-    10.59,
-    107.06
+    10.591537,
+    107.1023185
   ],
-  "zoom": 11,
+  "zoom": 13,
   "itinerary": [
     {
       "time": "06:00",
@@ -102,6 +102,24 @@
       "name": "Linh Sơn Bửu Thiền Tự",
       "query": "Linh Sơn Bửu Thiền Tự Phú Mỹ",
       "note": "Đường xuống dự kiến"
+    },
+    {
+      "name": "Điểm đầu GPS",
+      "query": "10.587512,107.118809",
+      "note": "Điểm đầu file GPX đã cung cấp, chưa xác minh chỗ gửi xe.",
+      "coordinates": [
+        10.587512,
+        107.118809
+      ]
+    },
+    {
+      "name": "Điểm cuối GPS",
+      "query": "10.595562,107.085828",
+      "note": "Điểm cuối file GPX đã cung cấp, chưa xác minh chỗ gửi xe.",
+      "coordinates": [
+        10.595562,
+        107.085828
+      ]
     }
   ],
   "tracks": [],
@@ -147,5 +165,11 @@
     "note": "Dự báo cũ khu vực Vũng Tàu, không phải đỉnh núi. Cần cập nhật trước khi đi.",
     "range": "29–34°C",
     "rain": "Có khả năng dông sáng sớm theo dự báo cũ"
+  },
+  "trailSource": {
+    "id": "222884450",
+    "title": "Tóc Tiên – Thị Vải",
+    "author": "Hiếu Nguyễn Hoàng",
+    "url": "https://www.wikiloc.com/hiking-trails/toc-tien-thi-vai-222884450"
   }
 }
