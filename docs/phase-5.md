@@ -8,3 +8,6 @@
 
 ## Phase 5.4 — consolidated logs
 Group feed aggregates existing immutable departure records and proposal creation/resolution timestamps. Organizer-only vote feed aggregates existing immutable vote events with revision and option version, filterable by section. Proposal edits remain visible in individual proposal history. No new Firestore rules or migration. Joining, revocation, withdrawal and lock/unlock timestamps were not previously stored; the feed does not fabricate those events. The UI shows up to 100 recent entries; per-source vote/departure query limit is 100. Older profile names are resolved from current profile records, not historical snapshots. Production multi-account validation remains required.
+
+## Phase 5.5
+Integrated consensus bar, voter list, active proposals first, collapsed new-proposal form, collapsible account dashboard sections, localized decision controls and mobile sizing. No rules change. Existing data retained. Production authenticated UI still needs manual multi-account verification.
