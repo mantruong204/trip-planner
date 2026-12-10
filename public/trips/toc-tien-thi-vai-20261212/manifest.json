@@ -34,10 +34,10 @@
     {
       "time": "08:00–08:45",
       "title": "Gửi xe và chuẩn bị",
-      "detail": "Điểm gửi xe và phương tiện nối hai chân núi chưa xác minh",
+      "detail": "Đề xuất shuttle: ghé chân Thị Vải, gửi nhóm xe B; nhóm xe A chở cả đoàn sang Tóc Tiên, gửi xe và bắt đầu leo. Chốt bãi và sức chứa trước khi thực hiện.",
       "reviewable": true,
       "id": "parking",
-      "location": "Chưa xác định điểm gửi xe"
+      "location": "Chân Thị Vải → chân Tóc Tiên (bãi chưa xác nhận)"
     },
     {
       "time": "08:45",
@@ -78,38 +78,60 @@
       "reviewable": false,
       "id": "finish",
       "location": "Đường chùa Thị Vải"
+    },
+    {
+      "id": "retrieve-vehicles",
+      "time": "16:00–17:00",
+      "title": "Quay lại lấy xe",
+      "detail": "Dự kiến: lấy nhóm xe B ở Thị Vải, chở các tài xế nhóm A về Tóc Tiên lấy xe; hẹn điểm tập trung, kiểm tra đủ người và xe. Thời gian chưa khảo sát.",
+      "location": "Thị Vải → Tóc Tiên",
+      "reviewable": false
     }
   ],
   "places": [
     {
       "name": "Hủ tiếu Nam Vang Phương Nghi",
       "query": "Hủ tiếu Nam Vang Phương Nghi Phú Mỹ",
-      "note": "Ưu tiên tham khảo"
+      "note": "Ưu tiên tham khảo",
+      "purpose": "Ăn sáng trước trekking",
+      "kind": "food"
     },
     {
       "name": "Hủ tiếu Huỳnh Anh",
       "query": "Hủ tiếu Huỳnh Anh Phú Mỹ",
-      "note": "Cần xác minh địa chỉ"
+      "note": "Cần xác minh địa chỉ",
+      "purpose": "Ăn sáng trước trekking",
+      "kind": "food",
+      "source": "https://tripmap.vn/restaurant-hu_tieu_nam_vang_mi_quang_huynh_anh-8b9dd2aa-phuong_phu_my.html"
     },
     {
       "name": "Hủ tiếu Nam Vang Cây Dừa",
       "query": "Hủ tiếu Nam Vang Cây Dừa Phú Mỹ",
-      "note": "Phương án dự phòng"
+      "note": "Phương án dự phòng",
+      "purpose": "Ăn sáng trước trekking",
+      "kind": "food",
+      "source": "https://queolua.vn/dia-diem/hu-tiu-nam-vang-cay-dua"
     },
     {
       "name": "Núi Tóc Tiên",
       "query": "Núi Tóc Tiên Phú Mỹ",
-      "note": "Ghim không thay thế điểm bắt đầu GPX"
+      "note": "Ghim không thay thế điểm bắt đầu GPX",
+      "purpose": "Định hướng cung trekking",
+      "kind": "trail"
     },
     {
       "name": "Núi Thị Vải",
       "query": "Núi Thị Vải Phú Mỹ",
-      "note": "Ghim không thay thế đỉnh GPS"
+      "note": "Ghim không thay thế đỉnh GPS",
+      "purpose": "Định hướng cung trekking",
+      "kind": "trail"
     },
     {
       "name": "Linh Sơn Bửu Thiền Tự",
       "query": "Linh Sơn Bửu Thiền Tự Phú Mỹ",
-      "note": "Đường xuống dự kiến"
+      "note": "Đường xuống dự kiến",
+      "purpose": "Định hướng cung trekking",
+      "kind": "trail"
     },
     {
       "name": "Điểm đầu GPS",
@@ -118,7 +140,10 @@
       "coordinates": [
         10.587512,
         107.118809
-      ]
+      ],
+      "purpose": "Bắt đầu trekking",
+      "kind": "trail",
+      "source": "https://www.wikiloc.com/hiking-trails/toc-tien-thi-vai-222884450"
     },
     {
       "name": "Điểm cuối GPS",
@@ -127,7 +152,34 @@
       "coordinates": [
         10.595562,
         107.085828
-      ]
+      ],
+      "purpose": "Kết thúc trekking",
+      "kind": "trail",
+      "source": "https://www.wikiloc.com/hiking-trails/toc-tien-thi-vai-222884450"
+    },
+    {
+      "name": "Khu vực gửi xe chân núi Thị Vải",
+      "query": "10.595562,107.085828",
+      "coordinates": [
+        10.595562,
+        107.085828
+      ],
+      "kind": "parking",
+      "purpose": "Gửi nhóm xe B buổi sáng, lấy xe sau trekking",
+      "note": "Ghim là điểm cuối GPX, chỉ khoanh vùng tìm chỗ gửi xe; chưa xác nhận bãi, phí hoặc giờ đóng cửa.",
+      "source": "https://vnexpress.net/nui-thi-vai-diem-phuot-cuoi-tuan-ly-tuong-o-vung-tau-3754170.html"
+    },
+    {
+      "name": "Khu vực gửi xe chân núi Tóc Tiên",
+      "query": "10.587512,107.118809",
+      "coordinates": [
+        10.587512,
+        107.118809
+      ],
+      "kind": "parking",
+      "purpose": "Gửi nhóm xe A trước khi leo",
+      "note": "Ghim là điểm đầu GPX, không phải bãi xe đã xác nhận. Hỏi nhà dân hoặc bãi có người trông.",
+      "source": "https://visitvungtau.travel/vi/nui-toc-tien-vung-tau-chia-se-kinh-nghiem-trekking-tu-a-z-18110"
     }
   ],
   "tracks": [
@@ -184,5 +236,23 @@
     "title": "Tóc Tiên – Thị Vải",
     "author": "Hiếu Nguyễn Hoàng",
     "url": "https://www.wikiloc.com/hiking-trails/toc-tien-thi-vai-222884450"
+  },
+  "shuttle": {
+    "note": "Phương án đề xuất, chưa xác nhận điểm gửi xe. Mỗi xe tối đa hai người; phân xe theo số người và tài xế thực tế, không mặc định chia đôi nếu thiếu chỗ.",
+    "steps": [
+      "Buổi sáng: toàn đoàn tới chân Thị Vải, gửi nhóm xe B tại nơi có người trông và xác nhận giờ lấy xe.",
+      "Nhóm A chở cả đoàn sang chân Tóc Tiên, gửi xe rồi trekking tới Thị Vải.",
+      "Buổi chiều: lấy nhóm xe B, chở các tài xế nhóm A về Tóc Tiên lấy xe; hẹn điểm tập trung lại."
+    ],
+    "sources": [
+      {
+        "title": "Thị Vải: gửi xe nhà dân (VnExpress, bài cũ)",
+        "url": "https://vnexpress.net/nui-thi-vai-diem-phuot-cuoi-tuan-ly-tuong-o-vung-tau-3754170.html"
+      },
+      {
+        "title": "Tóc Tiên: hướng dẫn khu vực gửi xe",
+        "url": "https://visitvungtau.travel/vi/nui-toc-tien-vung-tau-chia-se-kinh-nghiem-trekking-tu-a-z-18110"
+      }
+    ]
   }
 }

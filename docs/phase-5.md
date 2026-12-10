@@ -66,3 +66,6 @@ Shared design tokens, semantic action variants, consistent controls, forms and s
 
 ## RC4 UX refinement
 Group workspace secondary tabs preserve existing authenticated listeners and actions; resource categories switch independently with a shared organizer form. Sticky account/navigation, refined responsive layout, destructive actions styled explicitly. Playwright covers 320, 390, 768 and 1280 px; screenshot captured as test output, not manually reviewed. No security rules changes. Authenticated production UAT and visual sign-off outstanding; server finalization invariant remains separate.
+
+## RC5 review feedback batch
+Default map tab, sourced proposed shuttle, location cards and marker interaction, dynamic hourly Open-Meteo forecast for bundled trip with cache, documents last, offline export in itinerary, legacy day hash redirect. Unverified restaurants remain search links rather than invented pins. Parking markers are GPX endpoints, not confirmed parking sites. Shuttle times are estimates; no road routing line or verified ETA. Online trip weather requires a future explicit geographic coordinate; do not use placeholder [0,0]. Existing review revisions retained; revision 1 uses updated manifest baseline. No rules changes. Manual UAT pending.
