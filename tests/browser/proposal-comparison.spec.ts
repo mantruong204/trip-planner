@@ -1,0 +1,3 @@
+import {test,expect} from '@playwright/test';import {comparePlans} from '../../src/proposal-comparison';
+test('comparison identifies only changed fields',()=>{const p={time:'06:00',place:'A',detail:'Breakfast'};expect(comparePlans(p,{...p,place:'B'}).map(f=>[f.key,f.changed])).toEqual([['time',false],['place',true],['detail',false]]);});
+test('comparison preserves empty and unchanged values',()=>{const p={time:'06:00',place:'',detail:'A'};expect(comparePlans(p,p).every(f=>!f.changed)).toBe(true);expect(comparePlans(p,{...p,place:'B'})[1]).toEqual({key:'place',before:'',after:'B',changed:true});});

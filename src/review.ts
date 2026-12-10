@@ -5,6 +5,7 @@ import type {Unsubscribe,DocumentData} from 'firebase/firestore';
 import type {Trip} from './types';
 import {readPlan,encodePlan,formatPlan} from './plan-value';
 import {tallyBallots} from './ballot-tally';
+import {comparePlans} from './proposal-comparison';
 function el(tag:string,text=''){const e=document.createElement(tag);e.textContent=text;return e;}
 function person(name:string,photo:string){const row=el('span');row.className='person';const avatar=el('span',name.trim().charAt(0).toUpperCase()||'?');avatar.className='person-avatar';if(/^https:\/\/[a-zA-Z0-9.-]*googleusercontent\.com\//.test(photo)){const img=document.createElement('img');img.src=photo;img.alt='';img.referrerPolicy='no-referrer';img.loading='lazy';img.onerror=()=>img.remove();avatar.append(img);}row.append(avatar,el('span',name));return row;}
 export function mountReview(root:HTMLElement,trip:Trip,slots:Map<string,HTMLElement>){
@@ -171,11 +172,33 @@ export function mountReview(root:HTMLElement,trip:Trip,slots:Map<string,HTMLElem
      let voteDocs:{id:string;data:()=>DocumentData}[]=[];let proposalDocs:{id:string;data:()=>DocumentData}[]=[];let ballotsReady=false,proposalsReady=false;
      const validOptions=new Map<string,{version:number;label:string}>();
      const proposalControls=new Map<string,HTMLButtonElement>();
+     const comparison=document.createElement('details');comparison.className='proposal-comparison';
+     const comparisonTitle=el('summary','So sánh phương án');const comparisonBody=el('div');comparison.append(comparisonTitle,comparisonBody);feedback.insertBefore(comparison,proposals);comparison.hidden=true;
+     const comparisonSelect=document.createElement('select');comparisonSelect.setAttribute('aria-label','Chọn đề xuất để so sánh');const comparisonRows=el('div'),comparisonVotes=el('p');comparisonBody.append(comparisonSelect,comparisonVotes,comparisonRows);
+     let comparisonCounts=new Map<string,number>(),comparisonTotal=0,comparisonReady=false;
+     function drawComparison(){
+      const active=proposalDocs.filter(p=>p.data().status==='PENDING'&&p.data().baseRevision===s.revision);
+      comparison.hidden=active.length===0;comparisonTitle.textContent='So sánh phương án · '+active.length;
+      const selected=comparisonSelect.value;comparisonSelect.replaceChildren();
+      for(const p of active){const option=document.createElement('option');option.value=p.id;const d=p.data();option.textContent='Đề xuất #'+p.id.slice(0,8)+' · '+labelFor(d.authorId)+' · v'+(d.version??1);comparisonSelect.append(option);}
+      if(active.some(p=>p.id===selected))comparisonSelect.value=selected;
+      const p=active.find(p=>p.id===comparisonSelect.value);comparisonRows.replaceChildren();if(!p){comparisonVotes.textContent='';return;}
+      const d=p.data();comparisonVotes.textContent=comparisonReady?'Hiện tại: '+(comparisonCounts.get('agree')??0)+'/'+comparisonTotal+' · Đề xuất: '+(comparisonCounts.get(p.id)??0)+'/'+comparisonTotal:'Đang tải kết quả biểu quyết…';
+      const labels={time:'Thời điểm',place:'Địa điểm',detail:'Nội dung'};
+      for(const field of comparePlans(readPlan(item,s.value,s.revision),readPlan(item,d.proposedValue,d.baseRevision+1))){
+       const row=el('div');row.className='comparison-field';row.dataset.changed=String(field.changed);row.append(el('strong',labels[field.key]),el('small',field.changed?'Đã thay đổi':'Giữ nguyên'));
+       if(field.changed){const pair=el('div');pair.className='comparison-pair';for(const [label,value] of [['Hiện tại',field.before],['Đề xuất',field.after]]){const cell=el('div');cell.append(el('small',label),el('p',value||'Không có'));pair.append(cell);}row.append(pair);}else row.append(el('p',field.before||'Không có'));comparisonRows.append(row);
+      }
+      if(d.reason)comparisonRows.append(el('small','Lý do: '+d.reason));
+      const note=el('small','So sánh chỉ để tham khảo; Organizer quyết định phương án cuối cùng.');comparisonRows.append(note);
+     }
+     comparisonSelect.onchange=drawComparison;
      refreshVotes=()=>{
       validOptions.clear();validOptions.set('agree',{version:0,label:'Phương án hiện tại'});
       for(const p of proposalDocs){const d=p.data();if(d.status==='PENDING'&&d.baseRevision===s.revision)validOptions.set(p.id,{version:d.version??1,label:formatPlan(item,d.proposedValue,d.baseRevision+1)});}
-      if(!directoryReady||!ballotsReady||!proposalsReady){votes.textContent='Đang tải kết quả…';return;}
+      if(!directoryReady||!ballotsReady||!proposalsReady){votes.textContent='Đang tải kết quả…';comparisonReady=false;drawComparison();return;}
       const {groups,own,agreed,voted,total,unvoted:waiting}=tallyBallots(activeMembers,validOptions,s.revision,voteDocs.filter(v=>timestamp(v.data().updatedAt)>=(joinedAt.get(v.id)||0)).map(v=>{const d=v.data();return {uid:v.id,revision:d.revision,optionId:d.optionId,proposalVersion:d.proposalVersion};}),user!.uid);
+      comparisonCounts=new Map([...groups].map(([id,uids])=>[id,uids.length]));comparisonTotal=total;comparisonReady=true;drawComparison();
       overviewEntries.set(item.id,{status:s.status,revision:s.revision,agreed,voted,total,alternatives:validOptions.size-1,own});redrawOverview();
       votes.textContent=agreed+'/'+total+' đồng ý · '+(voted-agreed)+' chọn đề xuất · '+(total-voted)+' chưa biểu quyết';agreePart.style.width=(100*agreed/Math.max(1,total))+'%';alternativePart.style.width=(100*(voted-agreed)/Math.max(1,total))+'%';waitingPart.style.width=(100*(total-voted)/Math.max(1,total))+'%';
       const agree=voteButtons.get('agree');if(agree){agree.textContent=(own==='agree'?'✓ Đã đồng ý':'Đồng ý')+' · '+agreed;agree.setAttribute('aria-pressed',String(own==='agree'));}
@@ -183,7 +206,7 @@ export function mountReview(root:HTMLElement,trip:Trip,slots:Map<string,HTMLElem
       voterBody.replaceChildren();for(const [id,g] of groups){const label=validOptions.get(id)!.label;voterBody.append(el('h4',label+' · '+g.length+'/'+total));const people=el('div');people.className='voter-list';for(const uid of g)people.append(profileFor(uid));voterBody.append(people);}
       voterBody.append(el('h4','Chưa biểu quyết · '+(total-voted)));const unvoted=el('div');unvoted.className='voter-list';for(const uid of waiting)unvoted.append(profileFor(uid));voterBody.append(unvoted);
       const label='Góp ý · '+(validOptions.size-1);const btn=area.querySelector<HTMLButtonElement>('.feedback-action');if(btn)btn.textContent=label;toggle.textContent='Các đề xuất · '+(validOptions.size-1);
-     };voteRefresh.add(refreshVotes);rowOff.push(onSnapshot(collection(ref,'votes'),q=>{voteDocs=q.docs;ballotsReady=true;refreshVotes();},err=>{ballotsReady=false;overviewEntries.delete(item.id);redrawOverview();votes.textContent='Không tải được kết quả';report(err);}));
+     };voteRefresh.add(refreshVotes);rowOff.push(onSnapshot(collection(ref,'votes'),q=>{voteDocs=q.docs;ballotsReady=true;refreshVotes();},err=>{ballotsReady=false;comparisonReady=false;drawComparison();overviewEntries.delete(item.id);redrawOverview();votes.textContent='Không tải được kết quả';report(err);}));
      if(organizer){rowOff.push(onSnapshot(query(collection(ref,'voteEvents'),orderBy('createdAt','desc'),limit(100)),q=>{
       auditSources.set('vote:'+item.id,q.docs.map(e=>{const d=e.data();const describe=(id:string,rev:number,version:number)=>id==='agree'?'Phương án hiện tại (rev '+rev+')':id==='neutral'?'Trung lập (cũ)':id==='disagree'?'Không đồng ý (cũ)':id?'Đề xuất #'+id.slice(0,8)+' (v'+version+', rev '+rev+')':'Chưa vote';return {key:e.id,uid:String(d.uid),at:timestamp(d.createdAt),kind:'vote',section:item.id,message:describe(d.previousOption,d.previousRevision,d.previousVersion)+' → '+describe(d.optionId,d.revision,d.proposalVersion)};}));feedLoaded('vote:'+item.id);
      },feedError('vote:'+item.id)));}
