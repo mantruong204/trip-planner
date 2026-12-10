@@ -42,3 +42,6 @@ Public catalog at ?view=trips with active/archive filters; direct ?trip=ID links
 
 ## Online trip drafts (v0.6.1)
 Public Firestore onlineTrips metadata, creator restricted to owner of original trip (no unrestricted public account creation), atomic owner record, catalog merges static and online records, owner can edit metadata and archive/restore online trips. Online trip metadata includes public owner UID; never put sensitive details in descriptions. Online catalog currently reads up to 100 online trips. New trips do not yet have itinerary/GPX/collaboration UI; original static trips unchanged. Requires rules publish after CI, before merge. Manual UAT deferred.
+
+## Itinerary Builder (v0.6.2)
+Online trip activity collection with public reads and owner-only edits while active. Add, edit, delete, reorder by adjacent position swap, time/place/detail and reviewable flag. UI limit 100; concurrent additions from different tabs can share position and require later repair. Activity edits/deletes blocked once a corresponding review section exists to protect future collaboration history. No collaboration wiring yet. Static trip unchanged. Requires rules publish after CI; manual UAT deferred.
