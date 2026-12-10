@@ -7,6 +7,13 @@ service cloud.firestore {
   function active(t,s,rev) { let item = get(/databases/$(database)/documents/trips/$(t)/sections/$(s)).data; return item.status == 'OPEN' && rev == item.revision; }
   function fields(keys) { return request.resource.data.keys().hasAll(keys) && request.resource.data.keys().hasOnly(keys); }
   function str(v,n) { return v is string && v.size() > 0 && v.size() <= n; }
+  function profileValid() {
+   return fields(['displayName','photoURL']) && str(request.resource.data.displayName,100)
+    && request.resource.data.photoURL is string && request.resource.data.photoURL.size() <= 1000
+    && (request.resource.data.photoURL == '' || request.resource.data.photoURL.matches('https://[a-zA-Z0-9.-]*googleusercontent[.]com/.*'))
+    && request.resource.data.displayName == request.auth.token.get('name','Member')
+    && request.resource.data.photoURL == request.auth.token.get('picture','');
+  }
   match /trips/{t} {
    allow get: if signed();
    allow list, create, update, delete: if false;
@@ -18,9 +25,29 @@ service cloud.firestore {
    }
    match /members/{uid} {
     allow get: if owner(t) || (signed() && request.auth.uid == uid);
-    allow list: if owner(t);
+    allow list: if member(t);
     allow create, update: if owner(t) && fields(['role']) && request.resource.data.role == 'MEMBER';
+    allow update: if signed() && request.auth.uid == uid && resource.data.role == 'MEMBER'
+     && fields(['role','departureId']) && request.resource.data.role == 'LEFT'
+     && str(request.resource.data.departureId,150)
+     && !exists(/databases/$(database)/documents/trips/$(t)/departures/$(request.resource.data.departureId))
+     && getAfter(/databases/$(database)/documents/trips/$(t)/departures/$(request.resource.data.departureId)).data.uid == uid;
     allow delete: if owner(t);
+   }
+   match /profiles/{uid} {
+    allow read: if member(t);
+    allow create, update: if member(t) && request.auth.uid == uid && profileValid();
+    allow delete: if false;
+   }
+   match /departures/{id} {
+    allow read: if member(t);
+    allow create: if signed() && fields(['uid','createdAt']) && request.resource.data.uid == request.auth.uid
+     && request.resource.data.createdAt == request.time
+     && exists(/databases/$(database)/documents/trips/$(t)/members/$(request.auth.uid))
+     && get(/databases/$(database)/documents/trips/$(t)/members/$(request.auth.uid)).data.role == 'MEMBER'
+     && getAfter(/databases/$(database)/documents/trips/$(t)/members/$(request.auth.uid)).data.role == 'LEFT'
+     && getAfter(/databases/$(database)/documents/trips/$(t)/members/$(request.auth.uid)).data.departureId == id;
+    allow update, delete: if false;
    }
    match /sections/{s} {
     allow get: if true;
