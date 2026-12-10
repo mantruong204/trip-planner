@@ -3,6 +3,7 @@ import 'leaflet/dist/leaflet.css';
 import './style.css';
 import {mountReview} from './review';
 import {readPlan} from './plan-value';
+import {readCatalog,tripUrl,type CatalogEntry} from './trip-catalog';
 import {tripSummary,summaryText,type LivePlan} from './trip-summary';
 import {db} from './firebase';
 import {doc,onSnapshot} from 'firebase/firestore';
@@ -14,13 +15,24 @@ const base=import.meta.env.BASE_URL;
 const defaultId='toc-tien-thi-vai-20261212';
 const el=(tag:string,text='',cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;return n;};
 function link(title:string,url:string){const a=document.createElement('a');a.textContent=title;a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;}
+async function loadCatalog(){const r=await fetch(base+'trips/catalog.json');if(!r.ok)throw Error('Không tải được danh sách chuyến đi');return readCatalog(await r.json());}
+function showCatalog(entries:CatalogEntry[]){
+ const header=el('header','','hero');header.append(el('small','TRIP PLANNER'),el('h1','Danh sách chuyến đi'),el('p','Chọn một chuyến đi để xem lịch trình và bản đồ.'));app.append(header);
+ const body=el('main');app.append(body);const section=el('section');body.append(section);const select=document.createElement('select');select.setAttribute('aria-label','Lọc chuyến đi');
+ for(const [value,title] of [['all','Tất cả'],['ACTIVE','Đang lên kế hoạch'],['ARCHIVED','Lưu trữ']]){const o=document.createElement('option');o.value=value;o.textContent=title;select.append(o);}
+ const rows=el('div','','trip-catalog-grid');section.append(select,rows);
+ function draw(){rows.replaceChildren();const filtered=entries.filter(x=>select.value==='all'||x.state===select.value);if(!filtered.length)rows.append(el('p','Chưa có chuyến đi trong nhóm này.'));for(const t of filtered){const row=el('article','','trip-catalog-card');row.append(el('small',t.date+' · '+(t.state==='ARCHIVED'?'Lưu trữ':'Đang lên kế hoạch')),el('h2',t.title),el('p',t.summary));const a=document.createElement('a');a.href=tripUrl(t.id);a.textContent='Mở chuyến đi';row.append(a);rows.append(row);}}
+ select.onchange=draw;draw();
+}
 async function main(){
+ if(new URLSearchParams(location.search).get('view')==='trips'){document.title='Danh sách chuyến đi | Trip Planner';showCatalog(await loadCatalog());return;}
  const id=new URLSearchParams(location.search).get('trip')||defaultId;
  if(!/^[a-z0-9-]+$/.test(id))throw Error('Trip ID không hợp lệ');
  const root=base+'trips/'+id+'/';const res=await fetch(root+'manifest.json');if(!res.ok)throw Error('Không tìm thấy trip');
  const t:Trip=await res.json();if(t.schemaVersion!==1)throw Error('Schema không được hỗ trợ');
+ if(t.id!==id)throw Error('Trip ID không khớp manifest');
  document.title=t.title+' | Trip Planner';
- const hero=el('header','','hero');hero.append(el('small','TRIP PLANNER / '+t.date),el('h1',t.title),el('p',t.summary),el('p',[t.distance,t.ascent,t.duration].join('  ·  '),'stats'),el('small',t.status+' · Số liệu tham khảo'));app.append(hero);
+ const hero=el('header','','hero');hero.append(el('small','TRIP PLANNER / '+t.date),el('h1',t.title),el('p',t.summary),el('p',[t.distance,t.ascent,t.duration].join('  ·  '),'stats'),el('small',t.status+' · Số liệu tham khảo'));app.append(hero);const allTrips=document.createElement('a');allTrips.href='?view=trips';allTrips.className='trip-catalog-link';allTrips.textContent='← Tất cả chuyến đi';hero.prepend(allTrips);
  const nav=el('nav');app.append(nav);const body=el('main');app.append(body);
  function section(id:string,title:string){const s=el('section');s.id=id;s.append(el('h2',title));body.append(s);const a=document.createElement('a');a.textContent=title;a.href='#'+id;nav.append(a);return s;}
  const live=new Map<string,LivePlan>();
