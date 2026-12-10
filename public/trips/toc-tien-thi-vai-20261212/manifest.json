@@ -19,49 +19,57 @@
       "time": "06:00",
       "title": "Xuất phát từ ĐHSPKT",
       "detail": "Đi xe máy; giờ dự kiến",
-      "reviewable": true
+      "reviewable": true,
+      "id": "departure"
     },
     {
       "time": "07:30–08:00",
       "title": "Ăn sáng tại Phú Mỹ",
       "detail": "Hủ tiếu; quán chưa chốt",
-      "reviewable": true
+      "reviewable": true,
+      "id": "breakfast"
     },
     {
       "time": "08:00–08:45",
       "title": "Gửi xe và chuẩn bị",
       "detail": "Điểm gửi xe và phương tiện nối hai chân núi chưa xác minh",
-      "reviewable": true
+      "reviewable": true,
+      "id": "parking"
     },
     {
       "time": "08:45",
       "title": "Bắt đầu leo Tóc Tiên",
       "detail": "Kiểm tra thời tiết, GPS offline",
-      "reviewable": true
+      "reviewable": true,
+      "id": "trek-start"
     },
     {
       "time": "10:45",
       "title": "Đỉnh Tóc Tiên",
       "detail": "Mốc ước tính",
-      "reviewable": false
+      "reviewable": false,
+      "id": "toc-tien"
     },
     {
       "time": "12:00",
       "title": "Nghỉ ăn trưa",
       "detail": "Chọn vị trí an toàn",
-      "reviewable": true
+      "reviewable": true,
+      "id": "lunch"
     },
     {
       "time": "14:30",
       "title": "Đỉnh Thị Vải",
       "detail": "Mốc ước tính",
-      "reviewable": false
+      "reviewable": false,
+      "id": "thi-vai"
     },
     {
       "time": "16:00",
       "title": "Xuống núi theo đường chùa",
       "detail": "Mốc ước tính; ưu tiên an toàn",
-      "reviewable": false
+      "reviewable": false,
+      "id": "finish"
     }
   ],
   "places": [

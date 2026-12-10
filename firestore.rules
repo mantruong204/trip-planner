@@ -1,0 +1,48 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function signed() { return request.auth != null && request.auth.token.firebase.sign_in_provider == 'google.com'; }
+  function owner(t) { return signed() && get(/databases/$(database)/documents/trips/$(t)).data.ownerId == request.auth.uid; }
+  function member(t) { return owner(t) || (signed() && exists(/databases/$(database)/documents/trips/$(t)/members/$(request.auth.uid)) && get(/databases/$(database)/documents/trips/$(t)/members/$(request.auth.uid)).data.role == 'MEMBER'); }
+  function active(t,s,rev) { let item = get(/databases/$(database)/documents/trips/$(t)/sections/$(s)).data; return item.status == 'OPEN' && rev == item.revision; }
+  function fields(keys) { return request.resource.data.keys().hasAll(keys) && request.resource.data.keys().hasOnly(keys); }
+  function str(v,n) { return v is string && v.size() > 0 && v.size() <= n; }
+  match /trips/{t} {
+   allow get: if signed();
+   allow list, create, update, delete: if false;
+   match /requests/{uid} {
+    allow get: if owner(t) || (signed() && request.auth.uid == uid);
+    allow list: if owner(t);
+    allow create, update: if signed() && request.auth.uid == uid && exists(/databases/$(database)/documents/trips/$(t)) && !member(t) && fields(['displayName','createdAt']) && str(request.resource.data.displayName,100) && request.resource.data.createdAt == request.time;
+    allow delete: if owner(t);
+   }
+   match /members/{uid} {
+    allow get: if owner(t) || (signed() && request.auth.uid == uid);
+    allow list: if owner(t);
+    allow create, update: if owner(t) && fields(['role']) && request.resource.data.role == 'MEMBER';
+    allow delete: if owner(t);
+   }
+   match /sections/{s} {
+    allow read: if member(t);
+    allow create: if owner(t) && fields(['title','value','revision','status']) && str(request.resource.data.title,150) && str(request.resource.data.value,1000) && request.resource.data.revision == 1 && request.resource.data.status == 'OPEN';
+    allow update: if owner(t) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status in ['OPEN','LOCKED'];
+    allow delete: if false;
+    match /votes/{uid} {
+     allow read: if member(t);
+     allow create, update: if member(t) && request.auth.uid == uid && fields(['revision','optionId','updatedAt']) && active(t,s,request.resource.data.revision) && request.resource.data.optionId in ['agree','disagree','neutral'] && request.resource.data.updatedAt == request.time;
+     allow delete: if false;
+    }
+    match /comments/{id} {
+     allow read: if member(t);
+     allow create: if member(t) && fields(['authorId','revision','body','createdAt']) && request.resource.data.authorId == request.auth.uid && active(t,s,request.resource.data.revision) && str(request.resource.data.body,2000) && request.resource.data.createdAt == request.time;
+     allow update, delete: if false;
+    }
+    match /proposals/{id} {
+     allow read: if member(t);
+     allow create: if member(t) && fields(['authorId','baseRevision','proposedValue','reason','status','createdAt']) && request.resource.data.authorId == request.auth.uid && active(t,s,request.resource.data.baseRevision) && str(request.resource.data.proposedValue,500) && str(request.resource.data.reason,2000) && request.resource.data.status == 'PENDING' && request.resource.data.createdAt == request.time;
+     allow update, delete: if false;
+    }
+   }
+  }
+ }
+}

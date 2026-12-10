@@ -1,6 +1,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import './style.css';
+import {mountReview} from './review';
 import {parseGPX,distance} from './gpx';
 import type {Trip,TrackPoint} from './types';
 const app=document.querySelector<HTMLDivElement>('#app')!;
@@ -36,14 +37,14 @@ async function main(){
  const btn=el('button','Xóa track');btn.onclick=()=>{map.removeLayer(layer);layers.removeLayer(layer);row.remove();};row.append(btn);tracks.append(row);}
  input.onchange=async()=>{for(const file of Array.from(input.files||[])){try{if(file.size>10*1024*1024)throw Error('GPX vượt 10 MB');addTrack(file.name,await file.text());status.textContent='Đã nhập GPX. Track chỉ lưu trong phiên hiện tại.';}catch(e){status.textContent=String(e);}}input.value='';};
  for(const tr of t.tracks){try{const response=await fetch(root+tr.path);if(!response.ok)throw Error('Không tải được GPX');addTrack(tr.name,await response.text());const a=link('Tải '+tr.name,root+tr.path);a.download=tr.path.split('/').pop()||'track.gpx';mapSec.append(a);}catch(e){status.textContent=String(e);}}
- const schedule=section('itinerary','Lịch trình');for(const item of t.itinerary){const row=el('article','','timeline');row.append(el('strong',item.time),el('h3',item.title),el('p',item.detail));if(item.reviewable)row.append(el('small','Có thể review · chưa kết nối Firebase','review'));schedule.append(row);}
+ const schedule=section('itinerary','Lịch trình');for(const item of t.itinerary){const row=el('article','','timeline');row.append(el('strong',item.time),el('h3',item.title),el('p',item.detail));if(item.reviewable)row.append(el('small','Có thể review tại mục Review','review'));schedule.append(row);}
  const food=section('places','Địa điểm');for(const p of t.places){const row=el('article');row.append(el('h3',p.name),el('p',p.note),link('Mở Google Maps','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.query)));food.append(row);}
  const weather=section('weather','Thời tiết');weather.append(el('p',t.weather.note,'notice'),el('h3',t.weather.range),el('p',t.weather.rain),el('small','Nguồn tham khảo ngày '+t.weather.updated));
  const gear=section('gear','Checklist cá nhân');const key='trip-planner:'+t.id+':checklist';let saved:number[]=[];try{const x=JSON.parse(localStorage.getItem(key)||'[]');if(Array.isArray(x))saved=[...new Set(x.filter(i=>Number.isInteger(i)&&i>=0&&i<t.checklist.length))];}catch{}
  const progress=el('p');gear.append(progress);function update(){progress.textContent=saved.length+'/'+t.checklist.length+' đã chuẩn bị';try{localStorage.setItem(key,JSON.stringify(saved));}catch{progress.textContent+=' · không lưu được trên thiết bị';}}
  t.checklist.forEach((item,i)=>{const label=el('label','','check');const cb=document.createElement('input');cb.type='checkbox';cb.checked=saved.includes(i);cb.onchange=()=>{saved=cb.checked?[...new Set([...saved,i])]:saved.filter(x=>x!==i);update();};label.append(cb,document.createTextNode(item));gear.append(label);});update();
  const resources=section('resources','Tài liệu');for(const r of t.resources){const row=el('p');row.append(link(r.title,r.url));resources.append(row);}resources.append(el('p','Các link nguồn từ kế hoạch trước, chưa kiểm tra lại nội dung. GPX cần tải và thử offline trước chuyến đi.','notice'));
- const review=section('review','Review');review.append(el('p','Phase 2: Google sign-in, membership, vote, comment, proposal. Chưa có backend; không nhận feedback thật.','notice'));
+ const review=section('review','Review');mountReview(review,t);
  const safety=section('safety','An toàn');safety.append(el('p','Không đi khi có dông. Dừng kiểm tra ở mỗi ngã rẽ. Không cắt ngang rừng nếu lệch track. Có phương án quay lui và không cố hoàn thành khi trời tối. Website không thay thế ứng dụng GPS offline.'));
 }
 function drawElevation(segments:TrackPoint[][]){
