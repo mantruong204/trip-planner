@@ -29,6 +29,12 @@ jobs:
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           path: dist
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: firebase-hosting-dist
+          path: dist
+          retention-days: 1
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
@@ -43,3 +49,37 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+  deploy-firebase:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.FIREBASE_HOSTING_ENABLED == 'true'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    environment:
+      name: firebase-hosting
+      url: https://trip-planner-97c1d.web.app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: firebase-hosting-dist
+          path: dist
+      - name: Install deployment CLI
+        run: npm install --no-save --ignore-scripts firebase-tools@14
+      - name: Deploy hosting only
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_TRIP_PLANNER }}
+        run: |
+          set -euo pipefail
+          test -n "$FIREBASE_SERVICE_ACCOUNT_JSON" || { echo "::error::Missing Firebase deployment credential"; exit 1; }
+          umask 077
+          credential="$(mktemp "$RUNNER_TEMP/firebase-XXXXXX.json")"
+          trap 'rm -f "$credential"' EXIT
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$credential"
+          export GOOGLE_APPLICATION_CREDENTIALS="$credential"
+          npx --no-install firebase deploy --only hosting --project trip-planner-97c1d --non-interactive
