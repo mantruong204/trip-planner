@@ -5,9 +5,10 @@ service cloud.firestore {
   function owner(t) { return signed() && get(/databases/$(database)/documents/trips/$(t)).data.ownerId == request.auth.uid; }
   function member(t) { return owner(t) || (signed() && exists(/databases/$(database)/documents/trips/$(t)/members/$(request.auth.uid)) && get(/databases/$(database)/documents/trips/$(t)/members/$(request.auth.uid)).data.role == 'MEMBER'); }
   function onlineState(t) { return get(/databases/$(database)/documents/onlineTrips/$(t)).data.state; }
-  function tripOpen(t) { return !t.matches('online-.*') || onlineState(t) in ['ACTIVE','REVIEW']; }
-  function tripBuild(t) { return !t.matches('online-.*') || onlineState(t) in ['ACTIVE','PLANNING']; }
-  function tripResources(t) { return !t.matches('online-.*') || onlineState(t) in ['ACTIVE','PLANNING','REVIEW']; }
+  function onlineStateAfter(t) { return getAfter(/databases/$(database)/documents/onlineTrips/$(t)).data.state; }
+  function tripOpen(t) { return !t.matches('online-.*') || onlineState(t) in ['ACTIVE','REVIEW'] && onlineStateAfter(t) in ['ACTIVE','REVIEW']; }
+  function tripBuild(t) { return !t.matches('online-.*') || onlineState(t) in ['ACTIVE','PLANNING'] && onlineStateAfter(t) in ['ACTIVE','PLANNING']; }
+  function tripResources(t) { return !t.matches('online-.*') || onlineState(t) in ['ACTIVE','PLANNING','REVIEW'] && onlineStateAfter(t) in ['ACTIVE','PLANNING','REVIEW']; }
   function validTransition(a,b) {
    return a == b || (a == 'ACTIVE' && b in ['PLANNING','REVIEW','ARCHIVED'])
     || (a == 'PLANNING' && b in ['REVIEW','ARCHIVED'])
