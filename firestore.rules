@@ -106,10 +106,11 @@ service cloud.firestore {
    match /approvedPlaces/{id} {
     allow read: if true;
     allow create: if owner(t) && tripResources(t) && fields(['name','kind','note','mapsUrl','lat','lon']) && validPlaceData(request.resource.data)
-     && get(/databases/$(database)/documents/trips/$(t)/placeSuggestions/$(id)).data.status == 'PENDING'
+     && (!exists(/databases/$(database)/documents/trips/$(t)/placeSuggestions/$(id)) || (get(/databases/$(database)/documents/trips/$(t)/placeSuggestions/$(id)).data.status == 'PENDING'
      && getAfter(/databases/$(database)/documents/trips/$(t)/placeSuggestions/$(id)).data.status == 'APPROVED'
-     && samePlace(request.resource.data,get(/databases/$(database)/documents/trips/$(t)/placeSuggestions/$(id)).data);
-    allow update, delete: if false;
+     && samePlace(request.resource.data,get(/databases/$(database)/documents/trips/$(t)/placeSuggestions/$(id)).data)));
+    allow update: if owner(t) && tripResources(t) && fields(['name','kind','note','mapsUrl','lat','lon']) && validPlaceData(request.resource.data);
+    allow delete: if owner(t) && tripResources(t);
    }
 
    allow get: if signed();
