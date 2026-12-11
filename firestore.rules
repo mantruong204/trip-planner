@@ -72,6 +72,18 @@ service cloud.firestore {
    allow delete: if false;
   }
   match /trips/{t} {
+   match /settings/{id} {
+    allow read: if id == 'geography';
+    allow create, update: if id == 'geography' && owner(t) && tripResources(t) && fields(['lat','lon','zoom','timezone','startHour','endHour'])
+     && request.resource.data.lat is number && request.resource.data.lat >= -90 && request.resource.data.lat <= 90
+     && request.resource.data.lon is number && request.resource.data.lon >= -180 && request.resource.data.lon <= 180
+     && request.resource.data.zoom is int && request.resource.data.zoom >= 2 && request.resource.data.zoom <= 18
+     && str(request.resource.data.timezone,80) && request.resource.data.timezone.matches('[A-Za-z0-9_+/-]+')
+     && request.resource.data.startHour is int && request.resource.data.endHour is int
+     && request.resource.data.startHour >= 0 && request.resource.data.endHour <= 23 && request.resource.data.startHour < request.resource.data.endHour;
+    allow delete: if false;
+   }
+
    function validPlaceData(p) {
     return str(p.name,150) && p.kind in ['food','parking','trail','meeting','other']
      && p.note is string && p.note.size() <= 500 && str(p.mapsUrl,1500)
