@@ -72,6 +72,14 @@ service cloud.firestore {
    allow delete: if false;
   }
   match /trips/{t} {
+   match /sharedTracks/{id} {
+    allow read: if true;
+    allow create: if owner(t) && tripResources(t) && fields(['name','xml']) && str(request.resource.data.name,150)
+     && str(request.resource.data.xml,200000);
+    allow delete: if owner(t) && tripResources(t);
+    allow update: if false;
+   }
+
    match /settings/{id} {
     allow read: if id == 'geography';
     allow create, update: if id == 'geography' && owner(t) && tripResources(t) && fields(['lat','lon','zoom','timezone','startHour','endHour'])
