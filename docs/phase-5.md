@@ -72,3 +72,6 @@ Default map tab, sourced proposed shuttle, location cards and marker interaction
 
 ## RC6 review round 3
 Weather charts share hourly data; category filters and offset overlapping markers; Google Maps explicit coordinates or manual pin; authenticated location suggestions with pending member-only data and atomic organizer approval into public collection without author ID. Legacy bundled trip UI only, rules reusable for online trips. Short URLs not resolved automatically. Unverified restaurant coordinates remain unpinned. Approved places immutable in this release. Rules must be published before merge. Real-account UAT pending.
+
+## RC8 Phase 7 incremental platform batch
+Online trip location workspace and configurable weather/map geography (reload to apply); official cloud places organizer CRUD; shared GPX up to 200 KB per file via Firestore, 20 visible tracks, public data, no Storage billing, no server XML validation, large files remain local/link. Rules check both pre/post online lifecycle state for writes. Full server finalization proof, static trip lifecycle/editor migration, legacy manifest place overrides, short link resolution, large GPX storage and dependency/bundle cleanup are deferred. Real account UAT pending. Publish rules after CI before merge.

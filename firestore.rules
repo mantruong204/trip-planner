@@ -5,9 +5,10 @@ service cloud.firestore {
   function owner(t) { return signed() && get(/databases/$(database)/documents/trips/$(t)).data.ownerId == request.auth.uid; }
   function member(t) { return owner(t) || (signed() && exists(/databases/$(database)/documents/trips/$(t)/members/$(request.auth.uid)) && get(/databases/$(database)/documents/trips/$(t)/members/$(request.auth.uid)).data.role == 'MEMBER'); }
   function onlineState(t) { return get(/databases/$(database)/documents/onlineTrips/$(t)).data.state; }
-  function tripOpen(t) { return !t.matches('online-.*') || onlineState(t) in ['ACTIVE','REVIEW']; }
-  function tripBuild(t) { return !t.matches('online-.*') || onlineState(t) in ['ACTIVE','PLANNING']; }
-  function tripResources(t) { return !t.matches('online-.*') || onlineState(t) in ['ACTIVE','PLANNING','REVIEW']; }
+  function onlineStateAfter(t) { return getAfter(/databases/$(database)/documents/onlineTrips/$(t)).data.state; }
+  function tripOpen(t) { return !t.matches('online-.*') || onlineState(t) in ['ACTIVE','REVIEW'] && onlineStateAfter(t) in ['ACTIVE','REVIEW']; }
+  function tripBuild(t) { return !t.matches('online-.*') || onlineState(t) in ['ACTIVE','PLANNING'] && onlineStateAfter(t) in ['ACTIVE','PLANNING']; }
+  function tripResources(t) { return !t.matches('online-.*') || onlineState(t) in ['ACTIVE','PLANNING','REVIEW'] && onlineStateAfter(t) in ['ACTIVE','PLANNING','REVIEW']; }
   function validTransition(a,b) {
    return a == b || (a == 'ACTIVE' && b in ['PLANNING','REVIEW','ARCHIVED'])
     || (a == 'PLANNING' && b in ['REVIEW','ARCHIVED'])
@@ -72,6 +73,26 @@ service cloud.firestore {
    allow delete: if false;
   }
   match /trips/{t} {
+   match /sharedTracks/{id} {
+    allow read: if true;
+    allow create: if owner(t) && tripResources(t) && fields(['name','xml']) && str(request.resource.data.name,150)
+     && str(request.resource.data.xml,200000);
+    allow delete: if owner(t) && tripResources(t);
+    allow update: if false;
+   }
+
+   match /settings/{id} {
+    allow read: if id == 'geography';
+    allow create, update: if id == 'geography' && owner(t) && tripResources(t) && fields(['lat','lon','zoom','timezone','startHour','endHour'])
+     && request.resource.data.lat is number && request.resource.data.lat >= -90 && request.resource.data.lat <= 90
+     && request.resource.data.lon is number && request.resource.data.lon >= -180 && request.resource.data.lon <= 180
+     && request.resource.data.zoom is int && request.resource.data.zoom >= 2 && request.resource.data.zoom <= 18
+     && str(request.resource.data.timezone,80) && request.resource.data.timezone.matches('[A-Za-z0-9_+/-]+')
+     && request.resource.data.startHour is int && request.resource.data.endHour is int
+     && request.resource.data.startHour >= 0 && request.resource.data.endHour <= 23 && request.resource.data.startHour < request.resource.data.endHour;
+    allow delete: if false;
+   }
+
    function validPlaceData(p) {
     return str(p.name,150) && p.kind in ['food','parking','trail','meeting','other']
      && p.note is string && p.note.size() <= 500 && str(p.mapsUrl,1500)
@@ -94,10 +115,11 @@ service cloud.firestore {
    match /approvedPlaces/{id} {
     allow read: if true;
     allow create: if owner(t) && tripResources(t) && fields(['name','kind','note','mapsUrl','lat','lon']) && validPlaceData(request.resource.data)
-     && get(/databases/$(database)/documents/trips/$(t)/placeSuggestions/$(id)).data.status == 'PENDING'
+     && (!exists(/databases/$(database)/documents/trips/$(t)/placeSuggestions/$(id)) || (get(/databases/$(database)/documents/trips/$(t)/placeSuggestions/$(id)).data.status == 'PENDING'
      && getAfter(/databases/$(database)/documents/trips/$(t)/placeSuggestions/$(id)).data.status == 'APPROVED'
-     && samePlace(request.resource.data,get(/databases/$(database)/documents/trips/$(t)/placeSuggestions/$(id)).data);
-    allow update, delete: if false;
+     && samePlace(request.resource.data,get(/databases/$(database)/documents/trips/$(t)/placeSuggestions/$(id)).data)));
+    allow update: if owner(t) && tripResources(t) && fields(['name','kind','note','mapsUrl','lat','lon']) && validPlaceData(request.resource.data);
+    allow delete: if owner(t) && tripResources(t);
    }
 
    allow get: if signed();

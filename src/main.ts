@@ -1,3 +1,4 @@
+import {mountSharedGPX} from './shared-gpx';
 import {styleButton} from './ui';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -87,6 +88,7 @@ async function main(){
  else row.append(el('small','Mốc ước tính · ưu tiên an toàn','review'));
  timeline.append(row);
  }
+ mountSharedGPX(mapSec,map,t.id);
  const food=section('places','Địa điểm');const placeView=mountPlaces(food,t);mountPlaceSuggestions(food,t,placeView.map,(official,pending)=>{placeView.set([...t.places,...official,...pending]);pins.set([...t.places,...official]);});
  const weather=section('weather','Thời tiết');mountWeather(weather,t);
  const gear=section('gear','Checklist cá nhân');const key='trip-planner:'+t.id+':checklist';let saved:number[]=[];try{const x=JSON.parse(localStorage.getItem(key)||'[]');if(Array.isArray(x))saved=[...new Set(x.filter(i=>Number.isInteger(i)&&i>=0&&i<t.checklist.length))];}catch{}
